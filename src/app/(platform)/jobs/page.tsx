@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { MapTrifold, Truck } from "@phosphor-icons/react/dist/ssr";
 import { useAssignedOrdersQuery, useUnassignedOrdersQuery } from "@/lib/api/farmnomad";
 import { JobRow } from "@/components/app/driver/parts";
+import { TripList } from "@/components/app/driver/Trips";
 import { PageHeader } from "@/components/app/PageHeader";
 import { EmptyState, Skeleton } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
@@ -68,9 +69,12 @@ export default function JobsPage() {
           </div>
         ) : (
           <ul className="overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--a-line)]">
-            {list.map((o) => (
-              <JobRow key={o.id} o={o} />
-            ))}
+            {tab === "available" ? (
+              // Same farm, same address: one trip to accept together.
+              <TripList orders={list} />
+            ) : (
+              list.map((o) => <JobRow key={o.id} o={o} />)
+            )}
           </ul>
         )}
       </div>

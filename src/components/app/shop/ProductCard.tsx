@@ -5,8 +5,9 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import { daysUntil, type Product } from "@/lib/types/api";
-import { buyLimit, dealOf, isSurplus } from "@/lib/surplus";
+import { buyLimit, dealOf, isSurplus, pastUseBy } from "@/lib/surplus";
 import { DealPrice } from "./DealPrice";
+import { isCutout } from "./Gallery";
 import { cn } from "@/lib/cn";
 import { QtyStepper } from "./QtyStepper";
 import { useCart } from "./useCart";
@@ -24,7 +25,8 @@ export { isSurplus };
 export function ProductCard({ p, priority }: { p: Product; priority?: boolean }) {
   const { itemFor, addToCart, setQty, canBuy } = useCart();
   const inCart = itemFor(p.id);
-  const out = p.quantityAvailable <= 0;
+  const expired = pastUseBy(p);
+  const out = p.quantityAvailable <= 0 || expired;
   const d = p.bestBeforeDate ? daysUntil(p.bestBeforeDate) : null;
   const unit = p.tags?.find((t) => /per|box|punnet|bag|bunch/i.test(t));
   const deal = dealOf(p);
@@ -33,20 +35,31 @@ export function ProductCard({ p, priority }: { p: Product; priority?: boolean })
     <article className="group relative flex flex-col">
       <Link href={`/marketplace/${p.id}`} className="block rounded-2xl focus-visible:outline-none" aria-label={`${p.name} from ${p.farmerName}`}>
         <div className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-2xl", tint[p.category ?? "Other"] ?? tint.Other)}>
-          {p.coverImageUrl && (
-            <Image
-              src={p.coverImageUrl}
-              alt=""
-              width={480}
-              height={480}
-              priority={priority}
-              sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 46vw"
-              className={cn("w-[74%] object-contain transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)]:group-hover:scale-[1.05]", out && "opacity-40 grayscale")}
-            />
-          )}
+          {p.coverImageUrl &&
+            (isCutout(p.coverImageUrl) ? (
+              <Image
+                src={p.coverImageUrl}
+                alt=""
+                width={480}
+                height={480}
+                priority={priority}
+                sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 46vw"
+                className={cn("w-[74%] object-contain transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)]:group-hover:scale-[1.05]", out && "opacity-40 grayscale")}
+              />
+            ) : (
+              // A farm photo fills the card edge to edge.
+              <Image
+                src={p.coverImageUrl}
+                alt=""
+                fill
+                priority={priority}
+                sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 46vw"
+                className={cn("object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)]:group-hover:scale-[1.04]", out && "opacity-40 grayscale")}
+              />
+            ))}
           <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1">
             {isSurplus(p) && <span className="rounded-full bg-app-primary px-2 py-0.5 text-[11px] font-semibold text-app-on-primary">Surplus deal</span>}
-            {out && <span className="rounded-full bg-app-panel px-2 py-0.5 text-[11px] font-medium text-app-muted shadow-[0_0_0_1px_var(--a-line)]">Sold out</span>}
+            {out && <span className="rounded-full bg-app-panel px-2 py-0.5 text-[11px] font-medium text-app-muted shadow-[0_0_0_1px_var(--a-line)]">{expired ? "Not for sale" : "Sold out"}</span>}
           </div>
         </div>
       </Link>
@@ -62,7 +75,8 @@ export function ProductCard({ p, priority }: { p: Product; priority?: boolean })
             {unit && <span className="truncate text-ui-sm text-app-faint">{unit.toLowerCase()}</span>}
           </p>
           {deal && !out && <p className="mt-0.5 text-ui-sm text-app-muted"><span className="num">{deal.quantity}</span> at this price</p>}
-          {d !== null && d <= 3 && !out && <p className="mt-0.5 text-ui-sm text-app-amber">{d <= 0 ? "Best before today" : `Best before in ${d} day${d === 1 ? "" : "s"}`}</p>}
+          {expired && <p className="mt-0.5 text-ui-sm text-app-red">Past its use-by date</p>}
+          {d !== null && d <= 3 && !out && <p className="mt-0.5 text-ui-sm text-app-amber">{d < 0 ? "Past best before, still good to eat" : d === 0 ? "Best before today" : `Best before in ${d} day${d === 1 ? "" : "s"}`}</p>}
         </div>
         {/* Quick add: the + grows into a stepper once it's in your cart */}
         {!out && canBuy && (

@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
+import { ServerWaking } from "./ServerWaking";
+import { wakeServer } from "@/lib/api/serverStatus";
+import { apiUrl } from "@/lib/api/liveBaseQuery";
 import { Bell, Check, HandHeart, List, Package, Receipt, ShoppingBagOpen } from "@phosphor-icons/react/dist/ssr";
 import { useGetCartQuery, useMarkNotificationReadMutation, useMeQuery, useMyNotificationsQuery } from "@/lib/api/farmnomad";
 import { getSession } from "@/lib/auth/session";
@@ -42,6 +45,7 @@ function Frame({ children }: { children: ReactNode }) {
   const router = useRouter();
   useShortcuts();
   useSessionGuard();
+  useEffect(() => wakeServer(apiUrl), []);
 
   // These pages need a session. Without one, go to log in. With one, GET /users/me says who this
   // is, and their role decides which pages they get (the saved role is only a first guess).
@@ -103,6 +107,7 @@ function Frame({ children }: { children: ReactNode }) {
         {tabs && <TabBar />}
       </div>
 
+      <ServerWaking />
       <CommandMenu />
       <ProductSheet />
       <SurplusSheet />

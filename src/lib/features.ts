@@ -24,6 +24,11 @@ export const FEATURES = {
    * Off, surplus stays free stock for verified food groups, as now.
    */
   surplusDeals: tryingLocally("surplusDeals"),
+  /**
+   * Farmers record boxes, weight and chilling when they pack (PATCH /orders/{id}/packing). Keep off
+   * until the backend has the endpoint and returns packageCount, weightKg and chilled on orders.
+   */
+  packingDetails: tryingLocally("packingDetails"),
   /** "Made with produce from": the meal API has no field for it, so it would be discarded. */
   mealSourceFarms: false,
 };

@@ -8,9 +8,12 @@ import type { Product } from "@/lib/types/api";
  */
 export type Deal = { price: number; quantity: number; endsAt?: string; savePct: number };
 
+/** Past a use-by date, food can't legally be sold, whatever the listing says. */
+export const pastUseBy = (p: Product) => p.dateType === "USE_BY" && !!p.bestBeforeDate && endOfDay(p.bestBeforeDate) < Date.now();
+
 /** The live deal on a product, or null. A "deal" that isn't cheaper, has none left or has ended isn't one. */
 export function dealOf(p: Product): Deal | null {
-  if (!FEATURES.surplusDeals) return null;
+  if (!FEATURES.surplusDeals || pastUseBy(p)) return null;
   const pence = p.surplusPricePence;
   const qty = p.surplusQuantity ?? 0;
   if (!pence || pence <= 0 || pence >= Math.round(p.price * 100) || qty <= 0) return null;

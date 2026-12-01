@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { wakeServer } from "@/lib/api/serverStatus";
+import { apiUrl } from "@/lib/api/liveBaseQuery";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -218,6 +220,8 @@ export function AuthScreen({ initial }: { initial: AuthMode }) {
 
   // Already signed in: log in and sign up lead straight into the app. Read once on mount, so it
   // doesn't race the login form, which stores the session before it has chosen where to go.
+  // Start the server waking while the person types.
+  useEffect(() => wakeServer(apiUrl), []);
   const [alreadyIn] = useState(
     () => (initial === "login" || initial === "register") && !!getSession(),
   );

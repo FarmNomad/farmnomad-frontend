@@ -9,7 +9,7 @@ import { daysUntil } from "@/lib/types/api";
 import { useApp } from "@/components/app/AppState";
 import { ProductCard } from "@/components/app/shop/ProductCard";
 import { DealPrice } from "@/components/app/shop/DealPrice";
-import { buyLimit, dealOf, isSurplus, priceNow, shortDate } from "@/lib/surplus";
+import { buyLimit, dealOf, isSurplus, pastUseBy, priceNow, shortDate } from "@/lib/surplus";
 import { Gallery, Lightbox, PhotoGrid } from "@/components/app/shop/Gallery";
 import { QtyStepper } from "@/components/app/shop/QtyStepper";
 import { useCart } from "@/components/app/shop/useCart";
@@ -53,7 +53,8 @@ export default function ProductPage() {
     );
 
   const inCart = itemFor(p.id);
-  const out = p.quantityAvailable <= 0;
+  const expired = pastUseBy(p);
+  const out = p.quantityAvailable <= 0 || expired;
   const d = p.bestBeforeDate ? daysUntil(p.bestBeforeDate) : null;
   const images = [p.coverImageUrl, ...(p.imageUrls ?? [])].filter(Boolean) as string[];
   const town = p.pickupAddress?.split(",").slice(-1)[0]?.trim().replace(/\s+[A-Z]{1,2}\d.*$/, "");
@@ -108,14 +109,14 @@ export default function ProductPage() {
           <ul className="mt-5 grid gap-2 text-app-muted">
             <li className="flex items-center gap-2.5">
               <Package className="size-4 shrink-0" />
-              {out ? <span className="text-app-red">Sold out for now</span> : <span><span className="num text-app-text">{p.quantityAvailable}</span> available</span>}
+              {out ? <span className="text-app-red">{expired ? "Not for sale" : "Sold out for now"}</span> : <span><span className="num text-app-text">{p.quantityAvailable}</span> available</span>}
             </li>
             {d !== null && (
               <li className="flex items-center gap-2.5">
                 <CalendarBlank className="size-4 shrink-0" />
                 <span className={cn(d <= 3 && "text-app-amber")}>
-                  Best before {new Date(p.bestBeforeDate!).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
-                  {d <= 3 && (d <= 0 ? ", today" : `, in ${d} day${d === 1 ? "" : "s"}`)}
+                  {p.dateType === "USE_BY" ? "Use by" : "Best before"} {new Date(p.bestBeforeDate!).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+                  {d < 0 ? (p.dateType === "USE_BY" ? ". Past its use-by date, so it can't be sold." : ". Past its best-before date: still good to eat, sold for less.") : d <= 3 && (d === 0 ? ", today" : `, in ${d} day${d === 1 ? "" : "s"}`)}
                 </span>
               </li>
             )}
@@ -134,7 +135,7 @@ export default function ProductPage() {
               </Link>
             </div>
           ) : !canBuy ? null : out ? (
-            <div className="mt-7 rounded-xl bg-app-hover p-4 text-app-muted">This sold out. Farms usually relist within the week.</div>
+            <div className="mt-7 rounded-xl bg-app-hover p-4 text-app-muted">{expired ? "This is past its use-by date, so it isn't for sale." : "This sold out. Farms usually relist within the week."}</div>
           ) : inCart ? (
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <QtyStepper value={inCart.quantity} max={limit} label={p.name} onChange={(n) => setQty(p.id, n)} />
