@@ -5,6 +5,7 @@ import { ArrowRight, ChatsCircle, CheckCircle, MapTrifold, Package, Truck, Coins
 import { useAssignedOrdersQuery, useGetEarningTransactionsQuery, useOrderProductQuery, useMeQuery, useUnassignedOrdersQuery } from "@/lib/api/farmnomad";
 import { formatPence } from "@/lib/types/earnings";
 import type { Order } from "@/lib/types/api";
+import { TripList, LoadLine } from "@/components/app/driver/Trips";
 import { DonationTag, JobRow, JobTerms, MapsLink, Route, nextStep, useJobActions } from "@/components/app/driver/parts";
 import { statusMeta } from "@/components/app/orderMeta";
 import { Button, EmptyState, Skeleton, orderRef } from "@/components/app/ui";
@@ -92,9 +93,7 @@ export default function DriverDashboard() {
         </div>
         {open?.length ? (
           <ul className="overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--a-line)]">
-            {open.slice(0, 3).map((o) => (
-              <JobRow key={o.id} o={o} />
-            ))}
+            <TripList orders={open} limit={3} />
           </ul>
         ) : (
           <p className="rounded-xl p-5 text-app-faint shadow-[0_0_0_1px_var(--a-line)]">Nothing waiting right now. We&apos;ll notify you when a farm packs an order.</p>
@@ -163,6 +162,7 @@ function CurrentJob({ o }: { o: Order }) {
           </div>
           <div className="mt-3">
             <JobTerms o={o} size="lg" />
+            <LoadLine orders={[o]} />
           </div>
           <div className="mt-5">
             <Route o={o} />

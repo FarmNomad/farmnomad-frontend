@@ -15,6 +15,7 @@ import { Button, Pill, orderRef, relDay, time } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
 import { formatPence } from "@/lib/types/earnings";
 import { useJobMiles } from "@/lib/hooks/useJobMiles";
+import { LoadLine } from "./Trips";
 
 const err = (e: unknown) => (e as { data?: { message?: string } })?.data?.message ?? "That didn't work. Try again.";
 
@@ -172,6 +173,7 @@ export function JobRow({ o }: { o: Order }) {
             {orderRef(o.id)} · {relDay(o.updatedAt ?? o.createdAt)}, {time(o.updatedAt ?? o.createdAt)}
           </p>
           <JobTerms o={o} />
+          <LoadLine orders={[o]} />
         </div>
       </div>
       <div className="relative flex items-center gap-2 sm:justify-end">

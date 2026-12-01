@@ -14,6 +14,9 @@ import { Sheet } from "@/components/app/Sheet";
 import { ORDER_FLOW, paymentFor, statusMeta } from "@/components/app/orderMeta";
 import { Avatar, EmptyState, Pill, Skeleton, gbp, orderRef, relDay, time } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
+import { sameTrip, loadOf, loadText } from "@/lib/jobs";
+import { PackingForm } from "@/components/app/PackingForm";
+import { FEATURES } from "@/lib/features";
 
 const GROUPS: OrderStatus[] = ["PENDING", "ASSIGNED", "IN_TRANSIT", "DELIVERED", "CANCELLED"];
 
@@ -80,7 +83,7 @@ function FarmerOrders() {
                       className="overflow-hidden"
                     >
                       {items.map((o) => (
-                        <Row key={o.id} o={o} onOpen={() => setOpenId(o.id)} active={openId === o.id} />
+                        <Row key={o.id} o={o} with={s === "PENDING" ? sameTrip(o, items) : []} onOpen={() => setOpenId(o.id)} active={openId === o.id} />
                       ))}
                     </motion.ul>
                   )}
@@ -90,12 +93,12 @@ function FarmerOrders() {
           })
         )}
       </div>
-      <OrderDetail order={open} onClose={close} />
+      <OrderDetail order={open} together={open && open.status === "PENDING" ? sameTrip(open, data ?? []).filter((x) => x.status === "PENDING") : []} onClose={close} />
     </div>
   );
 }
 
-function Row({ o, onOpen, active }: { o: Order; onOpen: () => void; active: boolean }) {
+function Row({ o, with: together, onOpen, active }: { o: Order; with: Order[]; onOpen: () => void; active: boolean }) {
   const m = statusMeta[o.status];
   const pay = paymentFor(o);
   return (
@@ -106,6 +109,7 @@ function Row({ o, onOpen, active }: { o: Order; onOpen: () => void; active: bool
         <span className="min-w-0 flex-1 truncate">
           <span className="font-medium">{o.productName}</span>
           <span className="num text-app-faint"> × {o.quantity}</span>
+          {together.length > 0 && <span className="ml-2 rounded-full bg-app-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-app-accent">Pack with {together.map((x) => orderRef(x.id)).join(", ")}</span>}
         </span>
         <span className="hidden w-44 truncate text-app-muted lg:block">{o.customerName}</span>
         <span className="hidden w-24 shrink-0 sm:block">
@@ -128,7 +132,7 @@ function Row({ o, onOpen, active }: { o: Order; onOpen: () => void; active: bool
   );
 }
 
-function OrderDetail({ order, onClose }: { order: Order | null; onClose: () => void }) {
+function OrderDetail({ order, together, onClose }: { order: Order | null; together: Order[]; onClose: () => void }) {
   const { data: products } = useListMyProductsQuery();
   const [last, setLast] = useState<Order | null>(order);
   useEffect(() => {
@@ -187,6 +191,19 @@ function OrderDetail({ order, onClose }: { order: Order | null; onClose: () => v
             )}
           </div>
 
+          {together.length > 0 && (
+            <p className="rounded-xl bg-app-accent-soft px-4 py-3 text-ui-sm text-app-text">
+              <span className="font-medium">Pack together with {together.map((x) => orderRef(x.id)).join(", ")}.</span> Same customer address, so one driver collects them all at once.
+            </p>
+          )}
+          {o.status === "PENDING" && FEATURES.packingDetails ? (
+            <PackingForm order={o} />
+          ) : (
+            <p className="flex items-center justify-between gap-3 text-ui-sm">
+              <span className="text-app-muted">In the box</span>
+              <span>{loadText(loadOf(o))}</span>
+            </p>
+          )}
           <dl className="grid gap-3 rounded-xl p-4 shadow-[0_0_0_1px_var(--a-line)]">
             <Detail
               icon={<UserIcon className="size-4" />}

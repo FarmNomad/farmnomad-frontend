@@ -17,6 +17,9 @@ import { Button, Pill, gbp } from "./ui";
 const COMMISSION = 0.1; // what FarmNomad keeps of a sale; delivery fees aren't commissioned
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const inDays = (n: number) => isoDay(new Date(Date.now() + n * 86400000));
+const addDays = (iso: string, n: number) => isoDay(new Date(new Date(`${iso}T12:00:00`).getTime() + n * 86400000));
+// How long past its best-before something may stay on sale. A use-by date is a hard stop.
+const PAST_BEST_BEFORE_DAYS = 7;
 
 /**
  * Two modes share one form: pick one of your products (never a raw ID, spec 1.9), then how much.
@@ -51,9 +54,12 @@ export function SurplusSheet({ mode = "surplus" }: { mode?: "surplus" | "donate"
   const chosen = sorted.find((p) => p.id === pid);
   const max = chosen?.quantityAvailable ?? 1;
   const today = inDays(0);
-  // A deal can't outlast the food.
-  const lastDay = chosen?.bestBeforeDate && chosen.bestBeforeDate >= today ? chosen.bestBeforeDate : undefined;
-  const pastDate = !!chosen?.bestBeforeDate && chosen.bestBeforeDate < today;
+  // A deal can't outlast the food: up to its use-by date, or a short while past its best-before.
+  const useBy = chosen?.dateType === "USE_BY";
+  const date = chosen?.bestBeforeDate;
+  const lastDay = date ? (useBy ? date : addDays(date, PAST_BEST_BEFORE_DAYS)) : undefined;
+  const pastBest = !!date && !useBy && date < today;
+  const pastDate = !!lastDay && lastDay < today; // nothing left to sell it in
 
   function pick(id: number | null, keepPreset = false) {
     setPid(id);
@@ -62,9 +68,11 @@ export function SurplusSheet({ mode = "surplus" }: { mode?: "surplus" | "donate"
     const sp = keepPreset && surplusPreset?.productId === id ? surplusPreset : undefined;
     setQty(Math.min(p?.quantityAvailable ?? 1, Math.max(1, sp?.quantity ?? 1)));
     setPrice(sp?.pricePence ? (sp.pricePence / 100).toFixed(2) : "");
-    const bb = p?.bestBeforeDate && p.bestBeforeDate >= today ? p.bestBeforeDate : undefined;
+    const d = p?.bestBeforeDate;
+    const last = d ? (p?.dateType === "USE_BY" ? d : addDays(d, PAST_BEST_BEFORE_DAYS)) : undefined;
     const wanted = sp?.endsAt ?? undefined;
-    setEndsAt(wanted && wanted >= today && (!bb || wanted <= bb) ? wanted : bb && bb < inDays(3) ? bb : inDays(3));
+    const fallback = d && d >= today && d < inDays(3) ? d : inDays(3);
+    setEndsAt(wanted && wanted >= today && (!last || wanted <= last) ? wanted : last && last < fallback ? last : fallback);
   }
 
   useEffect(() => {
@@ -79,7 +87,7 @@ export function SurplusSheet({ mode = "surplus" }: { mode?: "surplus" | "donate"
   const pence = Math.round(Number(price) * 100);
   const usual = chosen ? Math.round(chosen.price * 100) : 0;
   const priceError = !deals ? undefined : !(pence > 0) ? "Set the surplus price." : pence >= usual ? `Make it less than the usual ${gbp(chosen?.price ?? 0)}.` : undefined;
-  const endError = !deals ? undefined : !endsAt || endsAt < today ? "Pick today or a later day." : lastDay && endsAt > lastDay ? `It can't run past the best-before date, ${shortDate(lastDay)}.` : undefined;
+  const endError = !deals ? undefined : !endsAt || endsAt < today ? "Pick today or a later day." : lastDay && endsAt > lastDay ? (useBy ? `It can't run past the use-by date, ${shortDate(lastDay)}.` : `End it by ${shortDate(lastDay)}, a week after its best-before date.`) : undefined;
   const off = usual && pence > 0 && pence < usual ? Math.round((1 - pence / usual) * 100) : null;
 
   async function submit() {
@@ -163,7 +171,7 @@ export function SurplusSheet({ mode = "surplus" }: { mode?: "surplus" | "donate"
 
         {deals && pastDate && (
           <p role="alert" className="rounded-lg bg-app-red-soft px-3 py-2 text-ui-sm text-app-text">
-            {chosen?.name} is past its best-before date, so it can&apos;t be sold. Donate it if it&apos;s still good to eat.
+            {useBy ? `${chosen?.name} is past its use-by date, so it can't be sold or donated.` : `${chosen?.name} is more than a week past its best-before date. Donate it if it's still good to eat.`}
           </p>
         )}
 
@@ -197,7 +205,7 @@ export function SurplusSheet({ mode = "surplus" }: { mode?: "surplus" | "donate"
                   <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))} className={cn(input(!!(tried && priceError)), "num pl-6")} aria-label="Surplus price in pounds" placeholder="0.00" />
                 </div>
               </Field>
-              <Field label="On sale until" required error={tried ? endError : undefined} hint={lastDay ? `Best before ${shortDate(lastDay)}` : undefined}>
+              <Field label="On sale until" required error={tried ? endError : undefined} hint={date ? `${useBy ? "Use by" : "Best before"} ${shortDate(date)}` : undefined}>
                 <input type="date" value={endsAt} min={today} max={lastDay} onChange={(e) => setEndsAt(e.target.value)} className={input(!!(tried && endError))} aria-label="On sale until" />
               </Field>
             </div>
@@ -207,6 +215,7 @@ export function SurplusSheet({ mode = "surplus" }: { mode?: "surplus" | "donate"
                 <span className="num font-medium text-app-text">{gbp((pence * (1 - COMMISSION)) / 100)}</span> each after FarmNomad&apos;s 10%.
               </p>
             )}
+            {pastBest && <p className="-mt-2 text-ui-sm text-app-amber">It&apos;s past its best-before date. Buyers will see that on the listing, so only sell it if it&apos;s still good to eat.</p>}
             {surplusPreset?.suggestionId && <p className="-mt-2 text-ui-sm text-app-faint">Filled in from a suggestion. Change anything before you confirm.</p>}
           </>
         )}

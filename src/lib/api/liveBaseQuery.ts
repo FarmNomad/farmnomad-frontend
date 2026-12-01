@@ -1,5 +1,6 @@
 import { fetchBaseQuery, type BaseQueryFn, type FetchArgs, type FetchBaseQueryError } from "@reduxjs/toolkit/query/react";
 import { clearSession, getSession, setSession, type Session } from "@/lib/auth/session";
+import { trackRequest } from "./serverStatus";
 
 /**
  * The connection to the Spring Boot API.
@@ -37,7 +38,7 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-const raw = fetchBaseQuery({
+const fetchRaw = fetchBaseQuery({
   baseUrl: API_URL,
   timeout: TIMEOUT_MS,
   responseHandler: readBody,
@@ -47,6 +48,12 @@ const raw = fetchBaseQuery({
     return headers;
   },
 });
+
+// Every request counts towards the "waking up" notice while it's slow.
+const raw: typeof fetchRaw = (args, api, extra) => trackRequest(async () => fetchRaw(args, api, extra));
+
+/** For the warm-up request. */
+export const apiUrl = API_URL;
 
 type RefreshResult =
   | { state: "ok" }

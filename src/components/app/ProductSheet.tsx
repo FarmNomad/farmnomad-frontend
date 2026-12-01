@@ -8,6 +8,7 @@ import { useCreateProductMutation, useDeleteProductMutation, useMeQuery, useUpda
 import { apiError } from "@/lib/api/errors";
 import { PRODUCT_CATEGORIES, daysUntil, type ProductWrite } from "@/lib/types/api";
 import { cn } from "@/lib/cn";
+import { FEATURES } from "@/lib/features";
 import { modKey, shortcut } from "@/lib/platform";
 import { useProfileGate } from "@/lib/hooks/useProfileGate";
 import { PayoutsNotice } from "@/components/earnings/PayoutsNotice";
@@ -16,7 +17,7 @@ import { useApp } from "./AppState";
 import { Sheet } from "./Sheet";
 import { Button, Kbd } from "./ui";
 
-const empty = { name: "", description: "", price: "", quantityAvailable: "", category: "Vegetables", bestBeforeDate: "", pickupAddress: "", tags: [] as string[], photos: [] as string[] };
+const empty = { name: "", description: "", price: "", quantityAvailable: "", category: "Vegetables", bestBeforeDate: "", dateType: "BEST_BEFORE" as "BEST_BEFORE" | "USE_BY", pickupAddress: "", tags: [] as string[], photos: [] as string[] };
 type Form = typeof empty;
 
 // Photos picked in this session, by their preview URL. The form keeps URLs (for showing and
@@ -59,6 +60,7 @@ export function ProductSheet() {
             quantityAvailable: String(editing.quantityAvailable),
             category: editing.category ?? "Other",
             bestBeforeDate: editing.bestBeforeDate ?? "",
+            dateType: editing.dateType ?? "BEST_BEFORE",
             pickupAddress: editing.pickupAddress ?? "",
             tags: editing.tags ?? [],
             photos: [editing.coverImageUrl, ...(editing.imageUrls ?? [])].filter(Boolean) as string[],
@@ -98,6 +100,8 @@ export function ProductSheet() {
       quantityAvailable: Number(f.quantityAvailable),
       category: f.category,
       bestBeforeDate: f.bestBeforeDate || undefined,
+      // Only sent once surplus deals are on: until then the API has no field for it.
+      dateType: FEATURES.surplusDeals && f.bestBeforeDate ? f.dateType : undefined,
       pickupAddress: f.pickupAddress || undefined,
       tags: f.tags,
       // Only photos picked just now are sent, as files. The first photo is the cover
@@ -220,8 +224,22 @@ export function ProductSheet() {
           </div>
         </Field>
 
+        {FEATURES.surplusDeals && (
+          <div className="-mb-3 flex gap-1" role="radiogroup" aria-label="Date type">
+            {(
+              [
+                ["BEST_BEFORE", "Best before"],
+                ["USE_BY", "Use by"],
+              ] as const
+            ).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={f.dateType === v} onClick={() => set("dateType", v)} className={cn("h-7 rounded-full px-2.5 text-ui-sm font-medium transition-colors", f.dateType === v ? "bg-app-active text-app-text" : "text-app-faint hover:text-app-muted")}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <Field
-          label="Best before"
+          label={f.dateType === "USE_BY" ? "Use by" : "Best before"}
           hint={bb !== null && bb < 7 ? undefined : "Buyers see this on the listing"}
           note={
             bb !== null && bb < 7 ? (

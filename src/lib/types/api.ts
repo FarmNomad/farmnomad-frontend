@@ -71,6 +71,11 @@ export interface Product {
   surplusPricePence?: number | null;
   surplusQuantity?: number | null;
   surplusEndsAt?: string | null;
+  /**
+   * Which date bestBeforeDate is. Past "best before" may be sold if it's still good, labelled as
+   * such; past "use by" never may. Absent means BEST_BEFORE, which is how the form has always worded it.
+   */
+  dateType?: "BEST_BEFORE" | "USE_BY" | null;
 }
 /** GET /surplus/suggestions: stock the AI thinks won't sell in time. Only ever a suggestion. */
 export interface SurplusSuggestion {
@@ -107,6 +112,13 @@ export interface Order {
   /** What the driver is paid for the job. No commission comes out of it. */
   deliveryFeePence?: number | null;
   deliveredAt?: string | null;
+  /** What the farmer packed: boxes, total weight and whether it must stay cold. */
+  packageCount?: number | null;
+  weightKg?: number | null;
+  chilled?: boolean | null;
+  /** Copied from the product in completeOrders, to estimate a load the farmer hasn't described. */
+  productTags?: string[];
+  productCategory?: string;
   /** Set by a refund. The API leaves paymentStatus PAID; completeOrders reads it as REFUNDED. */
   refundedAt?: string | null;
   // Worked out in completeOrders (api/farmnomad.ts).
@@ -151,7 +163,7 @@ export const PRODUCT_CATEGORIES = ["Vegetables", "Fruit", "Grain", "Dairy", "Mea
 
 /** Product fields as the form collects them. */
 export type ProductInput = Pick<Product, "name" | "price" | "quantityAvailable"> &
-  Partial<Pick<Product, "description" | "category" | "bestBeforeDate" | "pickupAddress" | "tags" | "coverImageUrl" | "imageUrls">>;
+  Partial<Pick<Product, "description" | "category" | "bestBeforeDate" | "dateType" | "pickupAddress" | "tags" | "coverImageUrl" | "imageUrls">>;
 
 /**
  * What create and update send. The real API takes multipart: newly picked photos travel as files

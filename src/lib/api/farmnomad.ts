@@ -55,6 +55,7 @@ function productBody({ coverImage, images, removeImageUrls, ...fields }: Partial
   text("quantityAvailable", fields.quantityAvailable); // not "quantity"
   text("category", fields.category);
   text("bestBeforeDate", fields.bestBeforeDate);
+  text("dateType", fields.dateType);
   text("pickupAddress", fields.pickupAddress);
   fields.tags?.forEach((t) => fd.append("tags", t));
   if (coverImage) fd.append("coverImage", coverImage);
@@ -96,6 +97,8 @@ async function completeOrders(fetch: Fetch, orders: Order[]): Promise<Order[]> {
       unitPrice,
       total: o.totalPence != null ? o.totalPence / 100 : unitPrice != null ? Math.round(unitPrice * o.quantity * 100) / 100 : undefined,
       coverImageUrl: product?.coverImageUrl,
+      productTags: product?.tags ?? [],
+      productCategory: product?.category,
     };
   });
 }
@@ -506,6 +509,11 @@ export const api = createApi({
     confirmDelivery: b.mutation<Order, { id: number; code: string }>({
       query: ({ id, code }) => ({ url: `/orders/${id}/confirm-delivery`, method: "POST", body: { code } }),
       invalidatesTags: ["Jobs", "Order", "MyOrders", "AdminOrders", "Donation", "Notification", "Earnings"],
+    }),
+    // FARMER: what went in the box, so drivers know what they're collecting.
+    recordPacking: b.mutation<Order, { id: number; packageCount: number; weightKg?: number; chilled: boolean }>({
+      query: ({ id, ...body }) => ({ url: `/orders/${id}/packing`, method: "PATCH", body }),
+      invalidatesTags: ["Order", "Jobs"],
     }),
     // ADMIN. Refunds the order through Stripe and cancels it if undelivered. Cancelling alone moves
     // no money. Repeating it never refunds twice.
@@ -964,6 +972,7 @@ export const {
   useAssignOrderMutation,
   useUpdateOrderStatusMutation,
   useRefundOrderMutation,
+  useRecordPackingMutation,
   useConfirmDeliveryMutation,
   useListDonationsQuery,
   useMyFarmerDonationsQuery,
