@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, HandTap, Package, Warning } from "@phosphor-icons/react/dist/ssr";
-import { useAssignOrderMutation, useGetMyProfileQuery } from "@/lib/api/farmnomad";
-import type { Order } from "@/lib/types/api";
+import { useAssignOrderMutation, useGetMyProfileQuery, useUnassignedOrdersQuery } from "@/lib/api/farmnomad";
+import { daysUntil, type Order } from "@/lib/types/api";
 import type { DriverProfile } from "@/lib/types/profile";
-import { fitIssues, groupTrips, loadOf, loadText, sumLoads } from "@/lib/jobs";
+import { fitIssues, groupTrips, loadOf, loadText, readyJobs, sumLoads } from "@/lib/jobs";
 import { formatPence } from "@/lib/types/earnings";
 import { apiError } from "@/lib/api/errors";
 import { useProfileGate } from "@/lib/hooks/useProfileGate";
@@ -18,6 +18,31 @@ import { JobRow } from "./parts";
 export function useMyVehicle() {
   const { data } = useGetMyProfileQuery();
   return data?.role === "DRIVER" ? ((data.profile as DriverProfile | null) ?? null) : null;
+}
+
+/** Waiting orders a driver can take now, and how many are still being packed at the farm. */
+export function useOpenJobs() {
+  const { data, isLoading } = useUnassignedOrdersQuery(undefined, { pollingInterval: 15000 });
+  const { ready, packing } = readyJobs(data ?? []);
+  return { open: data ? ready : undefined, packing: packing.length, isLoading };
+}
+
+/** Insurance running out, or out: a driver can't deliver uninsured, so say so before they try. */
+export function InsuranceNotice() {
+  const v = useMyVehicle();
+  if (!v?.insuranceExpiry) return null;
+  const d = daysUntil(v.insuranceExpiry);
+  if (d > 14) return null;
+  return (
+    <Link href="/profile/vehicle" className={`mb-5 flex items-start gap-2.5 rounded-xl px-4 py-3 text-ui-sm ${d < 0 ? "bg-app-red-soft" : "bg-app-amber-soft"}`}>
+      <Warning weight="fill" className={`mt-0.5 size-4 shrink-0 ${d < 0 ? "text-app-red" : "text-app-amber"}`} />
+      <span>
+        <span className="font-medium">{d < 0 ? "Your insurance has run out." : d === 0 ? "Your insurance runs out today." : `Your insurance runs out in ${d} day${d === 1 ? "" : "s"}.`}</span>{" "}
+        {d < 0 ? "You can't deliver until you renew it. " : "Renew it to keep taking jobs. "}
+        <span className="underline">Update your vehicle details</span>
+      </span>
+    </Link>
+  );
 }
 
 /** Load and fit for one job, shown under it. */

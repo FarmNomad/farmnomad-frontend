@@ -5,6 +5,8 @@ import { ArrowRight, CalendarX, CheckCircle, SealCheck, Truck } from "@phosphor-
 import { useAllDonationsAdminQuery, useListOrdersAdminQuery, useListOrganisationsQuery, useListProductsQuery, useListUsersQuery } from "@/lib/api/farmnomad";
 import { daysUntil, type OrderStatus, type Role } from "@/lib/types/api";
 import { PageHeader } from "@/components/app/PageHeader";
+import { ImpactStrip } from "@/components/app/ImpactStrip";
+import { rescued as rescuedImpact } from "@/lib/impact";
 import { RoleBadge, roleLabel } from "@/components/app/admin/parts";
 import { statusMeta } from "@/components/app/orderMeta";
 import { Avatar, Skeleton, gbp, orderRef, relDay, time } from "@/components/app/ui";
@@ -45,6 +47,7 @@ export default function AdminOverview() {
     <div className="mx-auto max-w-[1200px] pb-16">
       <PageHeader title="Overview" description="Everything happening on FarmNomad, and what needs a person." />
       <div className="grid gap-6 px-4 md:px-8">
+        <ImpactStrip kind="rescued" impact={orders && donations ? rescuedImpact({ orders, donations }) : undefined} />
         <dl className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           <Stat label="Sales, last 30 days" value={orders ? gbp(sales30) : null} sub={orders ? `${paid30.length} paid ${paid30.length === 1 ? "order" : "orders"}` : undefined} />
           <Stat label="Orders today" value={orders ? String(today) : null} sub={orders ? `${orders.filter((o) => ["PENDING", "ASSIGNED", "IN_TRANSIT"].includes(o.status)).length} in progress` : undefined} />

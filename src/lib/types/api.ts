@@ -4,6 +4,7 @@ export type Role = "ADMIN" | "FARMER" | "KITCHEN" | "CUSTOMER" | "DRIVER" | "ORG
 export type OrganisationType = "FOODBANK" | "SCHOOL" | "RELIGIOUS" | "STUDENT_GROUP";
 export type OrderStatus = "PENDING" | "ASSIGNED" | "IN_TRANSIT" | "DELIVERED" | "CANCELLED";
 export type PaymentStatus = "UNPAID" | "PAID" | "REFUNDED";
+export type OrderIssueReason = "DAMAGED" | "NOT_FRESH" | "MISSING" | "WRONG_ITEM" | "NOT_DELIVERED" | "OTHER";
 export type NotificationType = "SURPLUS_ALERT" | "ORDER_UPDATE" | "DONATION_UPDATE" | "SYSTEM";
 
 export interface User {
@@ -76,6 +77,8 @@ export interface Product {
    * such; past "use by" never may. Absent means BEST_BEFORE, which is how the form has always worded it.
    */
   dateType?: "BEST_BEFORE" | "USE_BY" | null;
+  /** The 14 UK allergens it contains. Empty: declared free of all 14. Absent: never declared. */
+  allergens?: string[] | null;
 }
 /** GET /surplus/suggestions: stock the AI thinks won't sell in time. Only ever a suggestion. */
 export interface SurplusSuggestion {
@@ -130,6 +133,34 @@ export interface Order {
   deliveryCodeRequired?: boolean;
   /** Sent to the buyer only, never to the driver or farmer. */
   deliveryCode?: string | null;
+  /** The day and window the buyer chose at checkout. */
+  deliveryDate?: string | null;
+  deliveryWindow?: "MORNING" | "AFTERNOON" | "EVENING" | null;
+  /** Proof of delivery, from the driver. */
+  deliveryPhotoUrl?: string | null;
+  deliveryLeftAt?: string | null;
+  deliveryNote?: string | null;
+  /** Set when the order came from a regular delivery. */
+  subscriptionId?: number | null;
+  /** A problem the buyer reported, and where it stands. */
+  issue?: { status: "OPEN" | "RESOLVED"; reason: OrderIssueReason; resolution?: string | null } | null;
+}
+
+export type SubscriptionFrequency = "WEEKLY" | "FORTNIGHTLY";
+/** A regular delivery. Each one becomes an ordinary order, packed and delivered like any other. */
+export interface Subscription {
+  id: number;
+  productId: number;
+  productName: string;
+  farmerName?: string;
+  quantity: number;
+  frequency: SubscriptionFrequency;
+  /** MONDAY to SATURDAY. */
+  dayOfWeek: string;
+  deliveryWindow?: "MORNING" | "AFTERNOON" | "EVENING" | null;
+  status: "ACTIVE" | "PAUSED" | "CANCELLED";
+  nextDeliveryDate?: string | null;
+  pricePence?: number | null;
 }
 
 export interface Surplus {
@@ -163,7 +194,7 @@ export const PRODUCT_CATEGORIES = ["Vegetables", "Fruit", "Grain", "Dairy", "Mea
 
 /** Product fields as the form collects them. */
 export type ProductInput = Pick<Product, "name" | "price" | "quantityAvailable"> &
-  Partial<Pick<Product, "description" | "category" | "bestBeforeDate" | "dateType" | "pickupAddress" | "tags" | "coverImageUrl" | "imageUrls">>;
+  Partial<Pick<Product, "description" | "category" | "bestBeforeDate" | "dateType" | "pickupAddress" | "tags" | "coverImageUrl" | "imageUrls" | "allergens">>;
 
 /**
  * What create and update send. The real API takes multipart: newly picked photos travel as files
@@ -236,8 +267,10 @@ export interface Meal {
   kitchenArea?: string;
   dietary?: string[];
   farms?: string[]; // farms on FarmNomad the ingredients came from
+  /** The 14 UK allergens it contains. Empty: declared free of all 14. Absent: never declared. */
+  allergens?: string[] | null;
 }
-export type MealInput = Pick<Meal, "name" | "description" | "price" | "portionsAvailable" | "cuisine" | "imageUrls" | "available"> & Partial<Pick<Meal, "dietary" | "farms">>;
+export type MealInput = Pick<Meal, "name" | "description" | "price" | "portionsAvailable" | "cuisine" | "imageUrls" | "available"> & Partial<Pick<Meal, "dietary" | "farms" | "allergens">>;
 
 /**
  * Meal orders:

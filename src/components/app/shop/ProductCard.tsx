@@ -22,7 +22,7 @@ const tint: Record<string, string> = {
 
 export { isSurplus };
 
-export function ProductCard({ p, priority }: { p: Product; priority?: boolean }) {
+export function ProductCard({ p, priority, miles }: { p: Product; priority?: boolean; /** From the buyer's postcode, when known. */ miles?: number }) {
   const { itemFor, addToCart, setQty, canBuy } = useCart();
   const inCart = itemFor(p.id);
   const expired = pastUseBy(p);
@@ -69,7 +69,10 @@ export function ProductCard({ p, priority }: { p: Product; priority?: boolean })
           <Link href={`/marketplace/${p.id}`} className="block truncate font-medium hover:underline">
             {p.name}
           </Link>
-          <p className="truncate text-ui-sm text-app-faint">{p.farmerName}</p>
+          <p className="truncate text-ui-sm text-app-faint">
+            {p.farmerName}
+            {miles !== undefined && <span className="num"> · {miles < 1 ? "under 1" : Math.round(miles)} mi</span>}
+          </p>
           <p className="mt-1.5 flex items-baseline gap-1.5">
             <DealPrice p={p} />
             {unit && <span className="truncate text-ui-sm text-app-faint">{unit.toLowerCase()}</span>}

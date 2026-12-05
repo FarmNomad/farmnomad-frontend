@@ -7,6 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "test:e2e": "playwright test",
     "api:types": "openapi-typescript https://farmnomad-backend.onrender.com/v3/api-docs -o src/lib/types/api.generated.ts",
     "api:types:local": "openapi-typescript http://localhost:9000/v3/api-docs -o src/lib/types/api.generated.ts"
   },
@@ -16,6 +17,7 @@
     "@fontsource/outfit": "^5.3.0",
     "@phosphor-icons/react": "^2.1.10",
     "@reduxjs/toolkit": "^2.14.0",
+    "@sentry/browser": "^11.23.0",
     "@vercel/analytics": "^2.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -30,6 +32,7 @@
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

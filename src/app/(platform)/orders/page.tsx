@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { sameTrip, loadOf, loadText } from "@/lib/jobs";
 import { PackingForm } from "@/components/app/PackingForm";
 import { FEATURES } from "@/lib/features";
+import { slotText } from "@/lib/slots";
 
 const GROUPS: OrderStatus[] = ["PENDING", "ASSIGNED", "IN_TRANSIT", "DELIVERED", "CANCELLED"];
 
@@ -110,6 +111,7 @@ function Row({ o, with: together, onOpen, active }: { o: Order; with: Order[]; o
           <span className="font-medium">{o.productName}</span>
           <span className="num text-app-faint"> × {o.quantity}</span>
           {together.length > 0 && <span className="ml-2 rounded-full bg-app-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-app-accent">Pack with {together.map((x) => orderRef(x.id)).join(", ")}</span>}
+          {o.subscriptionId != null && <span className="ml-2 rounded-full bg-app-hover px-1.5 py-0.5 text-[11px] font-medium text-app-muted">Regular</span>}
         </span>
         <span className="hidden w-44 truncate text-app-muted lg:block">{o.customerName}</span>
         <span className="hidden w-24 shrink-0 sm:block">
@@ -194,6 +196,12 @@ function OrderDetail({ order, together, onClose }: { order: Order | null; togeth
           {together.length > 0 && (
             <p className="rounded-xl bg-app-accent-soft px-4 py-3 text-ui-sm text-app-text">
               <span className="font-medium">Pack together with {together.map((x) => orderRef(x.id)).join(", ")}.</span> Same customer address, so one driver collects them all at once.
+            </p>
+          )}
+          {slotText(o) && o.status !== "DELIVERED" && o.status !== "CANCELLED" && (
+            <p className="flex items-center justify-between gap-3 text-ui-sm">
+              <span className="text-app-muted">Delivery</span>
+              <span className="font-medium">{slotText(o)}</span>
             </p>
           )}
           {o.status === "PENDING" && FEATURES.packingDetails ? (

@@ -12,6 +12,8 @@ import { Button, Skeleton, gbp } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
 import { LoadError } from "@/components/app/states";
 import { DeliveryRows, useDeliveryQuote } from "@/components/app/shop/DeliverySummary";
+import { SlotPicker, type Slot } from "@/components/app/shop/SlotPicker";
+import { FEATURES } from "@/lib/features";
 
 /**
  * Review before paying. The real flow (spec §7.8) calls POST /checkout/create-session and sends the
@@ -25,6 +27,8 @@ export default function CheckoutPage() {
   const [createSession, { isLoading: paying }] = useCreateCheckoutSessionMutation();
   const [editing, setEditing] = useState(false);
   const [addr, setAddr] = useState({ address: "", city: "", postcode: "", phoneNumber: "" });
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const [slotError, setSlotError] = useState<string>();
 
   useEffect(() => {
     if (me) setAddr({ address: me.address ?? "", city: me.city ?? "", postcode: me.postcode ?? "", phoneNumber: me.phoneNumber ?? "" });
@@ -53,8 +57,9 @@ export default function CheckoutPage() {
       return;
     }
     if (delivery.blocked.length) return;
+    if (FEATURES.deliverySlots && !slot) return setSlotError("Choose when you'd like it delivered.");
     try {
-      const { checkoutUrl } = await createSession().unwrap();
+      const { checkoutUrl } = await createSession(FEATURES.deliverySlots && slot ? { deliveryDate: slot.date, deliveryWindow: slot.window } : undefined).unwrap();
       // Only ever follow a web address.
       if (!/^https?:\/\//i.test(checkoutUrl)) {
         toast.error("Couldn't start checkout", { description: "The server didn't send a payment link. You haven't been charged." });
@@ -122,6 +127,17 @@ export default function CheckoutPage() {
               </div>
             )}
           </section>
+
+          {FEATURES.deliverySlots && (
+            <SlotPicker
+              value={slot}
+              onChange={(s) => {
+                setSlot(s);
+                setSlotError(undefined);
+              }}
+              error={slotError}
+            />
+          )}
 
           <section className="overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--a-line)]" aria-labelledby="items-title">
             <h2 id="items-title" className="border-b border-app-line px-5 py-3 font-medium">Items</h2>

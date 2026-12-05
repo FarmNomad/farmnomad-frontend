@@ -20,6 +20,9 @@ export interface Farm {
   sizeAcres?: number;
   establishedYear?: number;
   certifications: Certification[];
+  /** Registered as a food business with the local authority, as UK law requires to sell food. */
+  foodBusinessRegistered?: boolean;
+  localAuthority?: string;
 }
 
 export interface DriverProfile {
@@ -34,6 +37,8 @@ export interface DriverProfile {
   licenceNumber?: string;
   hasHireRewardInsurance: boolean;
   insuranceExpiry?: string;
+  /** The driver confirmed they have the right to work in the UK. */
+  rightToWorkConfirmed?: boolean;
 }
 
 export interface Kitchen {

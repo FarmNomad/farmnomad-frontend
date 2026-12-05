@@ -10,6 +10,8 @@ import { DeliveryCodeCard } from "@/components/app/delivery/DeliveryCode";
 import { useCart } from "@/components/app/shop/useCart";
 import { Avatar, Button, EmptyState, Pill, Skeleton, gbp, orderRef, relDay, time } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
+import { slotText } from "@/lib/slots";
+import { ReportProblem } from "@/components/app/shop/ReportProblem";
 
 const copy: Record<string, string> = {
   PENDING: "The farm is packing your order.",
@@ -55,6 +57,7 @@ export default function OrderDetailPage() {
           <p className="num text-app-faint">{orderRef(o.id)} · placed {relDay(o.createdAt).toLowerCase()} at {time(o.createdAt)}</p>
           <h1 className="mt-1 font-display text-[28px] font-medium tracking-[-0.03em]">{m.label}</h1>
           <p className="text-app-muted">{copy[o.status]}</p>
+          {slotText(o) && o.status !== "DELIVERED" && o.status !== "CANCELLED" && <p className="mt-1 text-ui-sm font-medium">Arriving {slotText(o)}</p>}
         </div>
         <Pill tone={paymentFor(o).tone}>{paymentFor(o).label}</Pill>
       </div>
@@ -138,6 +141,21 @@ export default function OrderDetailPage() {
           </p>
         </section>
       </div>
+
+      {o.deliveryPhotoUrl && (
+        <section className="mt-4 overflow-hidden rounded-xl shadow-[0_0_0_1px_var(--a-line)]" aria-label="Delivery photo">
+          <a href={o.deliveryPhotoUrl} target="_blank" rel="noreferrer" className="block">
+            <Image src={o.deliveryPhotoUrl} alt="Where your order was left" width={760} height={420} className="h-56 w-full object-cover" />
+          </a>
+          <p className="px-4 py-3 text-ui-sm">
+            <span className="font-medium">{o.deliveryLeftAt ?? "Delivered"}</span>
+            {o.deliveredAt ? <span className="text-app-faint"> · {relDay(o.deliveredAt)} at {time(o.deliveredAt)}</span> : null}
+            {o.deliveryNote && <span className="mt-0.5 block text-app-muted">“{o.deliveryNote}”</span>}
+          </p>
+        </section>
+      )}
+
+      {me?.id === o.customerId && <ReportProblem order={o} />}
 
       {p && p.quantityAvailable > 0 && (me?.role === "CUSTOMER" || me?.role === "KITCHEN") && (o.status === "DELIVERED" || o.status === "CANCELLED") && (
         <Button className="mt-6" onClick={() => addToCart(p, o.quantity)}>

@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 import { CaretRight, Receipt } from "@phosphor-icons/react/dist/ssr";
 import { useMyOrdersQuery } from "@/lib/api/farmnomad";
 import { PageHeader } from "@/components/app/PageHeader";
+import { ImpactStrip } from "@/components/app/ImpactStrip";
+import { boughtLocal } from "@/lib/impact";
 import { paymentFor, statusMeta } from "@/components/app/orderMeta";
 import { Button, EmptyState, Pill, Skeleton, orderRef, relDay, time } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
@@ -35,6 +37,7 @@ export function CustomerOrders() {
   return (
     <div className="mx-auto max-w-[900px] pb-16">
       <PageHeader title={group ? "Deliveries" : "My orders"} description={group ? "Food you claimed that a driver is bringing to you." : "Follow each order from the farm gate to your door."} />
+      <ImpactStrip kind={group ? "received" : "local"} impact={data ? boughtLocal(data) : undefined} className="mx-4 mb-5 md:mx-8" />
       <div role="tablist" aria-label="Filter orders" className="mx-4 flex gap-0.5 overflow-x-auto border-b border-app-line pb-2.5 md:mx-8">
         {TABS.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("relative flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2.5 transition-colors", tab === id ? "text-app-text" : "text-app-muted hover:text-app-text")}>

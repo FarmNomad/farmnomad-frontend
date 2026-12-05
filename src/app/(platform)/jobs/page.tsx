@@ -3,9 +3,9 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { MapTrifold, Truck } from "@phosphor-icons/react/dist/ssr";
-import { useAssignedOrdersQuery, useUnassignedOrdersQuery } from "@/lib/api/farmnomad";
+import { useAssignedOrdersQuery } from "@/lib/api/farmnomad";
 import { JobRow } from "@/components/app/driver/parts";
-import { TripList } from "@/components/app/driver/Trips";
+import { TripList, useOpenJobs } from "@/components/app/driver/Trips";
 import { PageHeader } from "@/components/app/PageHeader";
 import { EmptyState, Skeleton } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
@@ -20,7 +20,8 @@ export default function JobsPage() {
     if (t === "available" || t === "done") setTab(t);
   }, []);
   const { data: mine, isLoading: l1 } = useAssignedOrdersQuery(undefined, { pollingInterval: 15000 });
-  const { data: open, isLoading: l2 } = useUnassignedOrdersQuery(undefined, { pollingInterval: 15000 });
+  // Only packed orders: a driver shouldn't set off for a box that isn't ready.
+  const { open, packing, isLoading: l2 } = useOpenJobs();
 
   const active = (mine ?? []).filter((o) => o.status === "ASSIGNED" || o.status === "IN_TRANSIT").sort((a, b) => (a.status === "IN_TRANSIT" ? -1 : 0) - (b.status === "IN_TRANSIT" ? -1 : 0));
   const done = (mine ?? []).filter((o) => o.status === "DELIVERED");
@@ -51,6 +52,11 @@ export default function JobsPage() {
             </button>
           ))}
         </div>
+        {tab === "available" && packing > 0 && !loading && (
+          <p className="mb-3 text-ui-sm text-app-muted">
+            {packing} more order{packing === 1 ? " is" : "s are"} being packed. {packing === 1 ? "It shows" : "They show"} here once the farm says what&apos;s in the box.
+          </p>
+        )}
         {loading ? (
           <div className="grid gap-2">
             {[0, 1, 2].map((i) => (

@@ -12,6 +12,8 @@ import { ROLE_META } from "@/lib/navigation";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Field, input } from "@/components/app/ProductSheet";
 import { Avatar, Button, Skeleton } from "@/components/app/ui";
+import { DeleteAccount } from "@/components/profile/DeleteAccount";
+import { OrderAlertsSetting } from "@/components/profile/OrderAlertsSetting";
 
 /** Profile & settings: user fields from spec §2 (PUT /users/{id}) and change password (POST /auth/change-password). */
 export default function ProfilePage() {
@@ -163,6 +165,8 @@ export default function ProfilePage() {
           </div>
         )}
 
+        {(me?.role === "CUSTOMER" || me?.role === "KITCHEN" || me?.role === "ORGANISATION") && <OrderAlertsSetting />}
+
         <form onSubmit={savePw} className="rounded-xl shadow-[0_0_0_1px_var(--a-line)]" aria-label="Password">
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <p className="font-medium sm:col-span-2">Password</p>
@@ -201,6 +205,8 @@ export default function ProfilePage() {
             <SignOut className="size-4" /> Sign out
           </Button>
         </div>
+
+        <DeleteAccount />
       </div>
     </div>
   );

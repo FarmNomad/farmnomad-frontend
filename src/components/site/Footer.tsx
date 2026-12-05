@@ -10,8 +10,9 @@ import { Logo } from "@/components/ui";
 const ease = [0.23, 1, 0.32, 1] as const;
 
 const cols = [
-  { title: "Explore", links: [["Shop", "#shop"], ["How it works", "#how"], ["Food groups", "#surplus"], ["For farmers", "#farmers"]] },
+  { title: "Explore", links: [["Shop", "#shop"], ["All produce", "/produce"], ["How it works", "#how"], ["Food groups", "#surplus"], ["For farmers", "#farmers"]] },
   { title: "Join as", links: [["Customer", "/register?role=CUSTOMER"], ["Farmer", "/register?role=FARMER"], ["Community group", "/register?role=ORGANISATION"], ["Driver", "/register?role=DRIVER"], ["Log in", "/login"]] },
+  { title: "Legal", links: [["Terms", "/terms"], ["Privacy", "/privacy"], ["Refunds", "/refunds"], ["Cookies", "/cookies"]] },
 ] as const;
 
 export function Footer() {
@@ -61,7 +62,7 @@ export function Footer() {
       <footer className="bg-[#0B1710] text-on-forest">
         <div className="gutter pb-8 pt-20 md:pt-24">
           <div className="wrap">
-            <div className="grid gap-12 md:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,1fr))] md:gap-8">
+            <div className="grid gap-12 md:grid-cols-[minmax(0,1.35fr)_repeat(4,minmax(0,1fr))] md:gap-8">
               <div className="max-w-[22rem]">
                 <Logo tone="on-dark" />
                 <p className="mt-6 text-body text-on-forest/60">

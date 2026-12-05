@@ -22,6 +22,8 @@ import {
   UserCircle,
 } from "@phosphor-icons/react/dist/ssr";
 import type { MockRole } from "@/lib/types/api";
+import { FEATURES } from "@/lib/features";
+import { ArrowsClockwise } from "@phosphor-icons/react/dist/ssr";
 
 /**
  * Role-aware navigation (build spec §6). `release` follows FRONTEND-CLAUDE.md. Items from a
@@ -46,6 +48,7 @@ export const NAV: Record<MockRole, NavItem[]> = {
     { href: "/marketplace", label: "Marketplace", icon: Storefront, key: "M", release: "R1", mobile: true },
     { href: "/orders", label: "My orders", icon: Receipt, key: "O", release: "R1", mobile: true },
     { href: "/cart", label: "Cart", icon: ShoppingBagOpen, key: "C", release: "R1", mobile: true },
+    ...(FEATURES.subscriptions ? [{ href: "/subscriptions", label: "Subscriptions", icon: ArrowsClockwise, release: "R1" } as NavItem] : []),
     { href: "/messages", label: "Messages", icon: ChatsCircle, key: "I", release: "R2" },
     { href: "/nomadeat", label: "NomadEat", icon: ForkKnife, release: "R3" },
     { href: "/profile", label: "Profile", icon: UserCircle, key: "U", release: "R1", mobile: true },
@@ -117,7 +120,7 @@ export const ROLE_META: Record<MockRole, { label: string; workspace: string }> =
  */
 const ALLOWED: Record<MockRole, string[]> = {
   FARMER: ["/dashboard$", "/dashboard/farmer", "/products", "/orders", "/surplus/manage", "/donations/manage", "/weather", "/crop-scanner", "/marketplace", "/earnings", "/messages", "/profile"],
-  CUSTOMER: ["/dashboard$", "/marketplace", "/orders", "/cart", "/checkout", "/nomadeat", "/messages", "/profile"],
+  CUSTOMER: ["/dashboard$", "/marketplace", "/orders", "/cart", "/checkout", "/nomadeat", "/messages", "/profile", ...(FEATURES.subscriptions ? ["/subscriptions"] : [])],
   DRIVER: ["/dashboard$", "/dashboard/driver", "/jobs", "/earnings", "/messages", "/profile"],
   ADMIN: ["/dashboard$", "/dashboard/admin", "/admin", "/weather", "/marketplace", "/nomadeat", "/messages", "/profile"],
   KITCHEN: ["/dashboard$", "/dashboard/kitchen", "/meals", "/marketplace", "/cart", "/checkout", "/orders", "/nomadeat", "/earnings", "/messages", "/profile"],
