@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { outfit, mono } from "./fonts";
 import "./globals.css";
 import { Analytics } from "@/components/site/CookieBanner";
