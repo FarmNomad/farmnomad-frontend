@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { outfit, mono } from "./fonts";
 import "./globals.css";
+import { Analytics } from "@/components/site/CookieBanner";
+import { Monitoring } from "@/components/Monitoring";
 
 export const metadata: Metadata = {
+  // Canonical and social links resolve against the live site.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://farmnomad.co.uk"),
   title: "FarmNomad | Food straight from UK farms",
   description:
     "FarmNomad connects UK farmers with customers, kitchens and community food groups, with delivery built in. List once, sell more, waste less.",
@@ -46,6 +50,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       {/* Browser extensions (Grammarly and others) add attributes to <body> before React loads. */}
       <body suppressHydrationWarning>
         <>{children}</>
+        <Analytics />
+        <Monitoring />
       </body>
     </html>
   );

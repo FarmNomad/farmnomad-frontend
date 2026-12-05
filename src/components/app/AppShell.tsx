@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { ServerWaking } from "./ServerWaking";
 import { wakeServer } from "@/lib/api/serverStatus";
+import { useOrderAlerts } from "@/lib/hooks/useOrderAlerts";
 import { apiUrl } from "@/lib/api/liveBaseQuery";
 import { Bell, Check, HandHeart, List, Package, Receipt, ShoppingBagOpen } from "@phosphor-icons/react/dist/ssr";
 import { useGetCartQuery, useMarkNotificationReadMutation, useMeQuery, useMyNotificationsQuery } from "@/lib/api/farmnomad";
@@ -65,6 +66,8 @@ function Frame({ children }: { children: ReactNode }) {
   // Keep each role on its own pages (stand-in for RoleGuard until real auth lands).
   const blocked = !canOpen(role, path);
   const tabs = role === "CUSTOMER" || role === "DRIVER";
+  // Buyers hear when their orders move on.
+  useOrderAlerts(signedIn && (me?.role === "CUSTOMER" || me?.role === "KITCHEN" || me?.role === "ORGANISATION"));
   useEffect(() => {
     if (blocked && signedIn) router.replace(HOME[role]);
   }, [blocked, role, router, signedIn]);

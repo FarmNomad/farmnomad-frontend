@@ -36,7 +36,12 @@ export function PackingForm({ order }: { order: Order }) {
 
   return (
     <section aria-label="What's in the box" className="grid gap-3 rounded-xl p-4 shadow-[0_0_0_1px_var(--a-line)]">
-      <p className="font-medium">What&apos;s in the box</p>
+      <div>
+        <p className="font-medium">What&apos;s in the box</p>
+        <p className="mt-0.5 text-ui-sm text-app-muted">
+          {order.packageCount ? "Drivers can see this order." : "Drivers see this order once you save, so they only come for what's ready."}
+        </p>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Boxes or bags" required error={tried ? boxError : undefined}>
           <input inputMode="numeric" value={boxes} onChange={(e) => setBoxes(e.target.value.replace(/\D/g, ""))} className={cn(input(!!(tried && boxError)), "num")} />

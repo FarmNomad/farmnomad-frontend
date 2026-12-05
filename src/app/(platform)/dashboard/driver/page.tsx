@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { ArrowRight, ChatsCircle, CheckCircle, MapTrifold, Package, Truck, Coins } from "@phosphor-icons/react/dist/ssr";
-import { useAssignedOrdersQuery, useGetEarningTransactionsQuery, useOrderProductQuery, useMeQuery, useUnassignedOrdersQuery } from "@/lib/api/farmnomad";
+import { useAssignedOrdersQuery, useGetEarningTransactionsQuery, useOrderProductQuery, useMeQuery } from "@/lib/api/farmnomad";
 import { formatPence } from "@/lib/types/earnings";
 import type { Order } from "@/lib/types/api";
-import { TripList, LoadLine } from "@/components/app/driver/Trips";
+import { TripList, LoadLine, useOpenJobs, InsuranceNotice } from "@/components/app/driver/Trips";
 import { DonationTag, JobRow, JobTerms, MapsLink, Route, nextStep, useJobActions } from "@/components/app/driver/parts";
 import { statusMeta } from "@/components/app/orderMeta";
 import { Button, EmptyState, Skeleton, orderRef } from "@/components/app/ui";
@@ -19,7 +19,7 @@ export default function DriverDashboard() {
   // The summary's clearing total spans three days, so today comes from the individual lines.
   const { data: lines, isError: linesFailed } = useGetEarningTransactionsQuery(undefined, { pollingInterval: 60000 });
   const { data: mine, isLoading } = useAssignedOrdersQuery(undefined, { pollingInterval: 15000 });
-  const { data: open } = useUnassignedOrdersQuery(undefined, { pollingInterval: 15000 });
+  const { open } = useOpenJobs();
 
   const active = (mine ?? []).filter((o) => o.status === "ASSIGNED" || o.status === "IN_TRANSIT");
   const current = active.find((o) => o.status === "IN_TRANSIT") ?? active[0];
@@ -37,6 +37,7 @@ export default function DriverDashboard() {
           {hello}, {me?.fullName.split(" ")[0] ?? "there"}
         </h1>
       </div>
+      <InsuranceNotice />
 
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <Stat label="Active" value={active.length} icon={Truck} loading={isLoading} />

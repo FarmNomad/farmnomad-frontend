@@ -15,8 +15,9 @@ import { useProfileGate } from "@/lib/hooks/useProfileGate";
 import { PayoutsNotice } from "@/components/earnings/PayoutsNotice";
 import { ProfileRequiredCard, profileIncomplete } from "@/components/profile/gates";
 import { CUISINES, DIETARY } from "./meta";
+import { AllergenPicker } from "@/components/app/Allergens";
 
-const EMPTY = { name: "", description: "", price: "", portionsAvailable: "", cuisine: "British", photos: [] as string[], available: true, dietary: [] as string[], farms: [] as string[] };
+const EMPTY = { name: "", description: "", price: "", portionsAvailable: "", cuisine: "British", photos: [] as string[], available: true, dietary: [] as string[], farms: [] as string[], allergens: null as string[] | null };
 
 /**
  * Add or edit a meal (spec §3.4 POST/PUT /meals). Photos are imageUrls[] (already-hosted URLs, not
@@ -42,7 +43,7 @@ export function MealSheet({ open, onClose }: { open: Meal | "new" | null; onClos
     setTried(false);
     setF(
       editing
-        ? { name: editing.name, description: editing.description, price: String(editing.price), portionsAvailable: String(editing.portionsAvailable), cuisine: editing.cuisine, photos: editing.imageUrls ?? [], available: editing.available, dietary: editing.dietary ?? [], farms: editing.farms ?? [] }
+        ? { name: editing.name, description: editing.description, price: String(editing.price), portionsAvailable: String(editing.portionsAvailable), cuisine: editing.cuisine, photos: editing.imageUrls ?? [], available: editing.available, dietary: editing.dietary ?? [], farms: editing.farms ?? [], allergens: editing.allergens ?? null }
         : EMPTY,
     );
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,6 +54,8 @@ export function MealSheet({ open, onClose }: { open: Meal | "new" | null; onClos
     name: !f.name.trim() ? "Give the meal a name." : undefined,
     price: !(price > 0) ? "Set a price above £0." : undefined,
     portionsAvailable: f.portionsAvailable === "" || !Number.isInteger(portions) || portions < 0 ? "Enter a whole number." : undefined,
+    // Natasha's Law: diners must be told. "None" is an answer; saying nothing isn't.
+    allergens: FEATURES.allergens && f.allergens === null ? "Tick what it contains, or that it contains none of them." : undefined,
   };
   const bad = Object.values(errors).some(Boolean);
   const toggle = (k: "dietary" | "farms", v: string) => set(k, f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v]);
@@ -75,7 +78,7 @@ export function MealSheet({ open, onClose }: { open: Meal | "new" | null; onClos
       toast.error("A photo didn't upload", { description: apiError(e, "Try again, or remove the photo.") });
       return;
     }
-    const body = { name: f.name.trim(), description: f.description.trim(), price, portionsAvailable: portions, cuisine: f.cuisine, imageUrls, available: f.available && portions > 0, dietary: f.dietary, farms: f.farms };
+    const body = { name: f.name.trim(), description: f.description.trim(), price, portionsAvailable: portions, cuisine: f.cuisine, imageUrls, available: f.available && portions > 0, dietary: f.dietary, farms: f.farms, allergens: f.allergens };
     try {
       if (editing) await update({ id: editing.id, ...body }).unwrap();
       else await create(body).unwrap();
@@ -159,6 +162,7 @@ export function MealSheet({ open, onClose }: { open: Meal | "new" | null; onClos
         </div>
         </>
         )}
+        {FEATURES.allergens && <AllergenPicker value={f.allergens} onChange={(v) => set("allergens", v)} error={tried ? errors.allergens : undefined} />}
         {FEATURES.mealSourceFarms && (
         <>
         <div className="grid gap-2" role="group" aria-label="Made with produce from">

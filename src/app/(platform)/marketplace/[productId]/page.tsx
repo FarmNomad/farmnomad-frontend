@@ -15,6 +15,10 @@ import { QtyStepper } from "@/components/app/shop/QtyStepper";
 import { useCart } from "@/components/app/shop/useCart";
 import { Avatar, Button, EmptyState, Skeleton, gbp } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
+import { AllergenPanel } from "@/components/app/Allergens";
+import { FollowFarm } from "@/components/app/shop/FollowFarm";
+import { SubscribeBox } from "@/components/app/shop/SubscribeBox";
+import { FEATURES } from "@/lib/features";
 
 export default function ProductPage() {
   const { productId } = useParams<{ productId: string }>();
@@ -94,6 +98,7 @@ export default function ProductPage() {
                 <MapPin className="size-3.5" /> {town}
               </p>
             </div>
+            {!own && me && <FollowFarm farmerId={p.farmerId} name={p.farmerName} />}
           </div>
 
           <div className="mt-6 flex items-baseline gap-2">
@@ -125,6 +130,8 @@ export default function ProductPage() {
               Delivered by a local driver, tracked from the farm gate
             </li>
           </ul>
+          {/* Raw produce rarely has any, so only say something once the farm has. */}
+          {p.allergens != null && <AllergenPanel value={p.allergens} askWho={p.farmerName ?? "the farm"} className="mt-4" />}
 
           {/* Buy */}
           {own ? (
@@ -153,6 +160,9 @@ export default function ProductPage() {
               </Button>
             </div>
           )}
+
+          {/* Regular delivery: full-price stock only. A surplus deal is a one-off. */}
+          {FEATURES.subscriptions && role === "CUSTOMER" && !own && !out && !deal && <SubscribeBox p={p} />}
 
           {!!p.tags?.length && (
             <div className="mt-7 flex flex-wrap gap-1.5">

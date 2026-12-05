@@ -9,7 +9,7 @@ const ROAD_FACTOR = 1.3;
 const EARTH_MILES = 3958.8;
 
 /** The last postcode in an address, or null. */
-function postcodeIn(address?: string | null) {
+export function postcodeIn(address?: string | null) {
   const found = [...(address ?? "").matchAll(POSTCODE)].pop();
   return found ? `${found[1]} ${found[2]}`.toUpperCase() : null;
 }
@@ -26,10 +26,49 @@ function place(postcode: string) {
   return found;
 }
 
-function roadMiles(a: Place, b: Place) {
+export function roadMiles(a: Place, b: Place) {
   const rad = (deg: number) => (deg * Math.PI) / 180;
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return 2 * EARTH_MILES * Math.asin(Math.sqrt(h)) * ROAD_FACTOR;
+}
+
+/**
+ * Rough road miles from one postcode to the postcode in each address, keyed by that postcode.
+ * Missing while it's being worked out, or when a postcode can't be found.
+ */
+export function useMilesFrom(origin: string | null | undefined, addresses: (string | null | undefined)[]) {
+  const from = origin && /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(origin.trim()) ? origin.trim().toUpperCase().replace(/^(.+?)\s*(\d[A-Z]{2})$/, "$1 $2") : null;
+  const targets = [...new Set(addresses.map(postcodeIn).filter((x): x is string => !!x))].sort();
+  const key = from ? `${from}|${targets.join(",")}` : "";
+  const [found, setFound] = useState<{ key: string; miles: Map<string, number>; failed: boolean }>();
+
+  useEffect(() => {
+    if (!from) return;
+    let live = true;
+    place(from).then(
+      async (a) => {
+        const miles = new Map<string, number>();
+        await Promise.all(targets.map((t) => place(t).then((b) => miles.set(t, roadMiles(a, b)), () => undefined)));
+        if (live) setFound({ key, miles, failed: false });
+      },
+      () => live && setFound({ key, miles: new Map(), failed: true }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const current = found?.key === key ? found : undefined;
+  return {
+    /** Miles to the postcode in this address, if known. */
+    milesTo: (address?: string | null) => {
+      const pc = postcodeIn(address);
+      return pc ? current?.miles.get(pc) : undefined;
+    },
+    ready: !from || !!current,
+    /** The starting postcode couldn't be found. */
+    badOrigin: !!current?.failed,
+  };
 }
 
 /**

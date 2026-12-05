@@ -1,5 +1,6 @@
 import type { Order } from "@/lib/types/api";
 import type { DriverProfile } from "@/lib/types/profile";
+import { FEATURES } from "@/lib/features";
 
 /**
  * Orders that leave the same farm for the same address travel together: one pickup, one drop-off.
@@ -34,6 +35,22 @@ export const sameTrip = (o: Order, all: Order[]) => {
   const key = tripKey(o);
   return key ? all.filter((x) => x.id !== o.id && tripKey(x) === key) : [];
 };
+
+/** The farmer has said what's in the box, so the order is ready to collect. */
+export const isPacked = (o: Order) => o.packageCount != null && o.packageCount > 0;
+
+/**
+ * Splits waiting orders into jobs a driver can take and orders still being packed. A trip waits until
+ * every order in it is packed, so one driver collects the lot. Until farmers can record packing
+ * (FEATURES.packingDetails), nothing can be marked packed, so every order counts as ready.
+ */
+export function readyJobs(orders: Order[]) {
+  if (!FEATURES.packingDetails) return { ready: orders, packing: [] as Order[] };
+  const ready: Order[] = [];
+  const packing: Order[] = [];
+  for (const o of orders) (isPacked(o) && sameTrip(o, orders).every(isPacked) ? ready : packing).push(o);
+  return { ready, packing };
+}
 
 export type Load = { boxes?: number; kg?: number; estimated: boolean; chilled: boolean; /** Orders in a trip with no weight at all. */ unweighed?: number };
 

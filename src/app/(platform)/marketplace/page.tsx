@@ -13,6 +13,9 @@ import { isSurplus, priceNow } from "@/lib/surplus";
 import { Button, EmptyState, Kbd, Skeleton } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
 import { LoadError } from "@/components/app/states";
+import { useFavouriteFarms } from "@/lib/favourites";
+import { Heart, MapPin } from "@phosphor-icons/react/dist/ssr";
+import { useMilesFrom } from "@/lib/hooks/useJobMiles";
 
 const SORTS = [
   ["recommended", "Recommended"],
@@ -20,6 +23,14 @@ const SORTS = [
   ["price-desc", "Price, high to low"],
   ["best-before", "Best before, soonest"],
   ["newest", "Newest"],
+  ["nearest", "Nearest first"],
+] as const;
+const RADII = [
+  ["any", "Any distance", Infinity],
+  ["5", "Within 5 miles", 5],
+  ["10", "Within 10 miles", 10],
+  ["25", "Within 25 miles", 25],
+  ["50", "Within 50 miles", 50],
 ] as const;
 const PRICES = [
   ["any", "Any price", 0, Infinity],
@@ -37,6 +48,14 @@ export default function MarketplacePage() {
   const [price, setPrice] = useState<(typeof PRICES)[number][0]>("any");
   const [sort, setSort] = useState<(typeof SORTS)[number][0]>("recommended");
   const [surplusOnly, setSurplusOnly] = useState(false);
+  const [followOnly, setFollowOnly] = useState(false);
+  const fav = useFavouriteFarms();
+  // Distance from the buyer's postcode: their saved one, unless they type another.
+  const [typedPc, setTypedPc] = useState<string | null>(null);
+  const [radius, setRadius] = useState<(typeof RADII)[number][0]>("any");
+  const origin = typedPc ?? me?.postcode ?? "";
+  const near = useMilesFrom(origin, (data ?? []).map((p) => p.pickupAddress));
+  const maxMiles = RADII.find((r) => r[0] === radius)![2];
   const [page, setPage] = useState(1);
   const search = useRef<HTMLInputElement>(null);
 
@@ -53,7 +72,7 @@ export default function MarketplacePage() {
   }, []);
   useEffect(() => {
     setPage(1);
-  }, [q, cat, price, sort, surplusOnly]);
+  }, [q, cat, price, sort, surplusOnly, followOnly, radius]);
 
   const results = useMemo(() => {
     const [, , lo, hi] = PRICES.find((p) => p[0] === price)!;
@@ -62,6 +81,9 @@ export default function MarketplacePage() {
       .filter((p) => cat === "All" || p.category === cat)
       .filter((p) => priceNow(p) >= lo && priceNow(p) < hi)
       .filter((p) => !surplusOnly || isSurplus(p))
+      .filter((p) => !followOnly || fav.ids.includes(p.farmerId))
+      // Unknown distance stays in: a farm with no postcode on file isn't necessarily far.
+      .filter((p) => maxMiles === Infinity || (near.milesTo(p.pickupAddress) ?? 0) <= maxMiles)
       .filter((p) => !term || [p.name, p.farmerName, p.category, ...(p.tags ?? [])].join(" ").toLowerCase().includes(term));
     const inStockFirst = (a: (typeof list)[number], b: (typeof list)[number]) => Number(b.quantityAvailable > 0) - Number(a.quantityAvailable > 0);
     return [...list].sort((a, b) => {
@@ -71,14 +93,17 @@ export default function MarketplacePage() {
       if (sort === "price-desc") return priceNow(b) - priceNow(a);
       if (sort === "best-before") return (a.bestBeforeDate ?? "9").localeCompare(b.bestBeforeDate ?? "9");
       if (sort === "newest") return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
-      return Number(isSurplus(b)) - Number(isSurplus(a));
+      if (sort === "nearest") return (near.milesTo(a.pickupAddress) ?? Infinity) - (near.milesTo(b.pickupAddress) ?? Infinity);
+      // Surplus first, then farms you follow.
+      return Number(isSurplus(b)) - Number(isSurplus(a)) || Number(fav.ids.includes(b.farmerId)) - Number(fav.ids.includes(a.farmerId));
     });
-  }, [data, q, cat, price, sort, surplusOnly]);
+  }, [data, q, cat, price, sort, surplusOnly, followOnly, fav.ids, maxMiles, near]);
 
   const pages = Math.max(1, Math.ceil(results.length / PER_PAGE));
   const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const cats = ["All", ...PRODUCT_CATEGORIES.filter((c) => data?.some((p) => p.category === c))];
-  const filtered = q || cat !== "All" || price !== "any" || surplusOnly;
+  const filtered = q || cat !== "All" || price !== "any" || surplusOnly || followOnly || radius !== "any";
+  const followedDeals = data?.filter((p) => fav.ids.includes(p.farmerId) && isSurplus(p)).length ?? 0;
   const surplusCount = data?.filter(isSurplus).length ?? 0;
   const farms = new Set(data?.map((p) => p.farmerName)).size;
 
@@ -140,7 +165,29 @@ export default function MarketplacePage() {
               </button>
             ))}
           </div>
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex flex-wrap gap-2">
+            <label className="relative flex h-8 items-center" title="Your postcode, for distances">
+              <MapPin className="pointer-events-none absolute left-2 size-3.5 text-app-faint" />
+              <input
+                value={origin}
+                onChange={(e) => setTypedPc(e.target.value.toUpperCase())}
+                placeholder="Postcode"
+                aria-label="Your postcode"
+                aria-invalid={near.badOrigin || undefined}
+                className={cn("h-8 w-28 rounded-[7px] bg-transparent pl-7 pr-2 uppercase outline-none transition-shadow placeholder:normal-case placeholder:text-app-faint", near.badOrigin ? "shadow-[0_0_0_1px_var(--a-red)]" : "shadow-[0_0_0_1px_var(--a-line)] focus:shadow-[0_0_0_1px_var(--a-accent),0_0_0_4px_var(--a-accent-soft)]")}
+              />
+            </label>
+            {origin.trim() && <Select label="Distance" value={radius} onChange={(v) => setRadius(v as typeof radius)} options={RADII.map(([v, l]) => [v, l])} />}
+            {fav.ids.length > 0 && (
+              <button
+                onClick={() => setFollowOnly((v) => !v)}
+                aria-pressed={followOnly}
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-ui-sm font-medium transition-colors", followOnly ? "bg-app-accent-soft text-app-accent" : "text-app-muted shadow-[0_0_0_1px_var(--a-line)] hover:text-app-text")}
+              >
+                <Heart weight={followOnly ? "fill" : "regular"} className="size-3.5" /> Following
+                {followedDeals > 0 && <span className="num rounded-full bg-app-primary px-1.5 text-[11px] text-app-on-primary" title="Surplus deals from farms you follow">{followedDeals}</span>}
+              </button>
+            )}
             <Select label="Price" value={price} onChange={(v) => setPrice(v as typeof price)} options={PRICES.map(([v, l]) => [v, l])} />
             <Select label="Sort" value={sort} onChange={(v) => setSort(v as typeof sort)} options={SORTS.map(([v, l]) => [v, l])} />
           </div>
@@ -168,7 +215,7 @@ export default function MarketplacePage() {
             title="Nothing matches that"
             body="Try another search, or clear the filters to see everything that's listed."
             action={
-              <Button onClick={() => (setQ(""), setCat("All"), setPrice("any"), setSurplusOnly(false))}>Clear filters</Button>
+              <Button onClick={() => (setQ(""), setCat("All"), setPrice("any"), setSurplusOnly(false), setFollowOnly(false), setRadius("any"))}>Clear filters</Button>
             }
           />
         ) : (
@@ -176,14 +223,14 @@ export default function MarketplacePage() {
             <p className="mb-4 text-ui-sm text-app-faint">
               {results.length} result{results.length === 1 ? "" : "s"}
               {filtered && (
-                <button className="ml-2 text-app-muted underline-offset-2 hover:underline" onClick={() => (setQ(""), setCat("All"), setPrice("any"), setSurplusOnly(false))}>
+                <button className="ml-2 text-app-muted underline-offset-2 hover:underline" onClick={() => (setQ(""), setCat("All"), setPrice("any"), setSurplusOnly(false), setFollowOnly(false), setRadius("any"))}>
                   Clear filters
                 </button>
               )}
             </p>
             <motion.div key={`${page}-${cat}-${price}-${sort}-${surplusOnly}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4">
               {shown.map((p, i) => (
-                <ProductCard key={p.id} p={p} priority={i < 4} />
+                <ProductCard key={p.id} p={p} priority={i < 4} miles={near.milesTo(p.pickupAddress)} />
               ))}
             </motion.div>
             {pages > 1 && (

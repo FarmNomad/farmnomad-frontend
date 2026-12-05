@@ -6,6 +6,8 @@ import { ArrowRight, Gift, HandHeart, SealCheck, Truck } from "@phosphor-icons/r
 import { useListDonationsQuery, useListSurplusQuery, useMyOrganisationDonationsQuery } from "@/lib/api/farmnomad";
 import type { Donation } from "@/lib/types/api";
 import { PageHeader } from "@/components/app/PageHeader";
+import { ImpactStrip } from "@/components/app/ImpactStrip";
+import { rescued } from "@/lib/impact";
 import { ClaimDonationSheet, GiveCard, VerifyBanner, useCanClaim } from "@/components/app/give/claim";
 import { Thumb, orgTypeLabel, verificationMeta } from "@/components/app/give/meta";
 import { Pill, Skeleton, relDay } from "@/components/app/ui";
@@ -39,6 +41,7 @@ export default function OrganisationDashboard() {
       />
       <div className="grid gap-6 px-4 md:px-8">
         <VerifyBanner />
+        <ImpactStrip kind="received" impact={mine ? rescued({ donations: mine }) : undefined} />
 
         <dl className="grid grid-cols-3 gap-2 sm:gap-3">
           <Stat label="Available near you" value={open && surplus ? available : null} href="/donations" />

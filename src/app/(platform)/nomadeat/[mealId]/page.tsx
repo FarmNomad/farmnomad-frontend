@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { FEATURES } from "@/lib/features";
 import { apiError } from "@/lib/api/errors";
 import { PaymentCancelled } from "@/components/app/meals/PaymentNotice";
+import { AllergenPanel } from "@/components/app/Allergens";
 
 /** One meal: what it is, who cooks it, which farms it came from, and order. */
 export default function MealPage() {
@@ -117,6 +118,7 @@ export default function MealPage() {
           <h1 className="mt-1 font-display text-[34px] font-medium leading-[1.1] tracking-[-0.03em]">{m.name}</h1>
           <DietTags tags={m.dietary} className="mt-3" />
           <p className="mt-4 text-app-muted">{m.description}</p>
+          <AllergenPanel value={m.allergens} askWho={m.kitchenName ?? "the kitchen"} className="mt-4" />
 
           <div className="mt-6 flex items-baseline gap-3">
             <p className="num font-display text-[30px] font-medium tracking-[-0.03em]">{gbp(m.price)}</p>

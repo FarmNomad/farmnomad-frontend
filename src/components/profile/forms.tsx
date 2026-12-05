@@ -5,6 +5,8 @@ import { Check, X } from "@phosphor-icons/react/dist/ssr";
 import { Field, input } from "@/components/app/ProductSheet";
 import { Button } from "@/components/app/ui";
 import { cn } from "@/lib/cn";
+import { FEATURES } from "@/lib/features";
+import { daysUntil } from "@/lib/types/api";
 import { CERTIFICATIONS, FARM_TYPES, UK_POSTCODE, VEHICLE_TYPES, type Certification, type DriverProfile, type Farm, type FarmType, type Kitchen, type VehicleType } from "@/lib/types/profile";
 
 /**
@@ -116,8 +118,10 @@ export function FarmForm({ initial, onSubmit, submitLabel, footer }: FormProps<F
     sizeAcres: initial?.sizeAcres?.toString() ?? "",
     establishedYear: initial?.establishedYear?.toString() ?? "",
     certifications: initial?.certifications ?? [],
+    foodBusinessRegistered: initial?.foodBusinessRegistered ?? false,
+    localAuthority: initial?.localAuthority ?? "",
   });
-  const [errors, setErrors] = useState<Partial<Record<"name" | "address" | "postcode" | "establishedYear", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"name" | "address" | "postcode" | "establishedYear" | "foodBusinessRegistered", string>>>({});
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
@@ -129,6 +133,7 @@ export function FarmForm({ initial, onSubmit, submitLabel, footer }: FormProps<F
     if (!UK_POSTCODE.test(f.postcode.trim())) er.postcode = "Enter a UK postcode, like PR3 3XB.";
     const year = num(f.establishedYear);
     if (year !== undefined && (year < 1000 || year > new Date().getFullYear())) er.establishedYear = "Enter a year, like 1952.";
+    if (FEATURES.sellerChecks && !f.foodBusinessRegistered) er.foodBusinessRegistered = "You need to be registered with your local authority to sell food. It's free and takes a few minutes on GOV.UK.";
     setErrors(er);
     if (Object.keys(er).length) return;
     setSaving(true);
@@ -144,6 +149,7 @@ export function FarmForm({ initial, onSubmit, submitLabel, footer }: FormProps<F
         sizeAcres: num(f.sizeAcres),
         establishedYear: year,
         certifications: f.certifications,
+        ...(FEATURES.sellerChecks ? { foodBusinessRegistered: f.foodBusinessRegistered, localAuthority: text(f.localAuthority) } : {}),
       });
     } finally {
       setSaving(false);
@@ -152,6 +158,20 @@ export function FarmForm({ initial, onSubmit, submitLabel, footer }: FormProps<F
 
   return (
     <Shell onSubmit={submit} saving={saving} submitLabel={submitLabel} footer={footer}>
+      {FEATURES.sellerChecks && (
+        <>
+          <Declaration checked={f.foodBusinessRegistered} onChange={(v) => set("foodBusinessRegistered", v)} title="I am registered as a food business with my local authority." error={errors.foodBusinessRegistered}>
+            Anyone selling food in the UK must register, at least 28 days before they start. It&apos;s free:{" "}
+            <a href="https://www.gov.uk/food-business-registration" target="_blank" rel="noreferrer" className="underline" onClick={(e) => e.stopPropagation()}>
+              register on GOV.UK
+            </a>
+            .
+          </Declaration>
+          <Field label="Local authority" hint="The council you registered with.">
+            <input value={f.localAuthority} onChange={(e) => set("localAuthority", e.target.value)} placeholder="e.g. Ribble Valley Borough Council" className={input(false)} />
+          </Field>
+        </>
+      )}
       <Field label="Farm name" required error={errors.name} hint="Public. It appears on every listing.">
         <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Rowan Hill Farm" aria-invalid={!!errors.name || undefined} className={input(!!errors.name)} autoComplete="organization" />
       </Field>
@@ -203,8 +223,9 @@ export function DriverProfileForm({ initial, onSubmit, submitLabel, footer }: Fo
     licenceNumber: initial?.licenceNumber ?? "",
     hasHireRewardInsurance: initial?.hasHireRewardInsurance ?? false,
     insuranceExpiry: initial?.insuranceExpiry ?? "",
+    rightToWorkConfirmed: initial?.rightToWorkConfirmed ?? false,
   });
-  const [errors, setErrors] = useState<Partial<Record<"vehicleType" | "vehicleRegistration" | "hasHireRewardInsurance", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"vehicleType" | "vehicleRegistration" | "hasHireRewardInsurance" | "rightToWorkConfirmed" | "insuranceExpiry", string>>>({});
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
@@ -214,6 +235,11 @@ export function DriverProfileForm({ initial, onSubmit, submitLabel, footer }: Fo
     if (!f.vehicleType) er.vehicleType = "Choose what you drive.";
     if (!f.vehicleRegistration.trim()) er.vehicleRegistration = "Add the registration plate.";
     if (!f.hasHireRewardInsurance) er.hasHireRewardInsurance = "You need hire and reward insurance to deliver on FarmNomad.";
+    if (FEATURES.sellerChecks) {
+      if (!f.rightToWorkConfirmed) er.rightToWorkConfirmed = "You need the right to work in the UK to deliver on FarmNomad.";
+      if (!f.insuranceExpiry) er.insuranceExpiry = "Add the date your insurance runs out.";
+      else if (daysUntil(f.insuranceExpiry) < 0) er.insuranceExpiry = "That insurance has run out. Renew it, then add the new date.";
+    }
     setErrors(er);
     if (Object.keys(er).length || !f.vehicleType) return;
     setSaving(true);
@@ -229,6 +255,7 @@ export function DriverProfileForm({ initial, onSubmit, submitLabel, footer }: Fo
         licenceNumber: text(f.licenceNumber),
         hasHireRewardInsurance: f.hasHireRewardInsurance,
         insuranceExpiry: f.insuranceExpiry || undefined,
+        ...(FEATURES.sellerChecks ? { rightToWorkConfirmed: f.rightToWorkConfirmed } : {}),
       });
     } finally {
       setSaving(false);
@@ -240,6 +267,11 @@ export function DriverProfileForm({ initial, onSubmit, submitLabel, footer }: Fo
       <Declaration checked={f.hasHireRewardInsurance} onChange={(v) => set("hasHireRewardInsurance", v)} title="I hold valid hire and reward insurance." error={errors.hasHireRewardInsurance}>
         Carrying goods for payment is not covered by ordinary private car insurance. You will need hire and reward or courier cover to deliver on FarmNomad.
       </Declaration>
+      {FEATURES.sellerChecks && (
+        <Declaration checked={f.rightToWorkConfirmed} onChange={(v) => set("rightToWorkConfirmed", v)} title="I have the right to work in the UK." error={errors.rightToWorkConfirmed}>
+          We may ask to see proof, such as a share code from GOV.UK, before your first payout.
+        </Declaration>
+      )}
       <Two>
         <Field label="Vehicle type" required error={errors.vehicleType}>
           <Select
@@ -276,8 +308,8 @@ export function DriverProfileForm({ initial, onSubmit, submitLabel, footer }: Fo
         <Field label="Licence number">
           <input value={f.licenceNumber} onChange={(e) => set("licenceNumber", e.target.value)} className={input(false)} />
         </Field>
-        <Field label="Insurance expiry" hint="We'll remind you before it lapses.">
-          <input type="date" value={f.insuranceExpiry} onChange={(e) => set("insuranceExpiry", e.target.value)} className={cn(input(false), "num")} />
+        <Field label="Insurance expiry" required={FEATURES.sellerChecks} error={errors.insuranceExpiry} hint="We'll remind you before it lapses.">
+          <input type="date" value={f.insuranceExpiry} onChange={(e) => set("insuranceExpiry", e.target.value)} aria-invalid={!!errors.insuranceExpiry || undefined} className={cn(input(!!errors.insuranceExpiry), "num")} />
         </Field>
       </Two>
       <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-4 shadow-[0_0_0_1px_var(--a-line-strong)]">

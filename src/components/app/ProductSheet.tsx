@@ -16,8 +16,9 @@ import { ProfileRequiredCard, profileIncomplete } from "@/components/profile/gat
 import { useApp } from "./AppState";
 import { Sheet } from "./Sheet";
 import { Button, Kbd } from "./ui";
+import { AllergenPicker } from "./Allergens";
 
-const empty = { name: "", description: "", price: "", quantityAvailable: "", category: "Vegetables", bestBeforeDate: "", dateType: "BEST_BEFORE" as "BEST_BEFORE" | "USE_BY", pickupAddress: "", tags: [] as string[], photos: [] as string[] };
+const empty = { name: "", description: "", price: "", quantityAvailable: "", category: "Vegetables", bestBeforeDate: "", dateType: "BEST_BEFORE" as "BEST_BEFORE" | "USE_BY", pickupAddress: "", tags: [] as string[], photos: [] as string[], allergens: null as string[] | null };
 type Form = typeof empty;
 
 // Photos picked in this session, by their preview URL. The form keeps URLs (for showing and
@@ -64,6 +65,7 @@ export function ProductSheet() {
             pickupAddress: editing.pickupAddress ?? "",
             tags: editing.tags ?? [],
             photos: [editing.coverImageUrl, ...(editing.imageUrls ?? [])].filter(Boolean) as string[],
+            allergens: editing.allergens ?? null,
           }
         : { ...empty, pickupAddress: myAddress },
     );
@@ -104,6 +106,7 @@ export function ProductSheet() {
       dateType: FEATURES.surplusDeals && f.bestBeforeDate ? f.dateType : undefined,
       pickupAddress: f.pickupAddress || undefined,
       tags: f.tags,
+      allergens: f.allergens,
       // Only photos picked just now are sent, as files. The first photo is the cover
       // when it is a new one; photos already on the server stay as they are.
       coverImage: pickedFiles.get(f.photos[0] ?? ""),
@@ -256,6 +259,10 @@ export function ProductSheet() {
         <Field label="Tags" hint="Press Enter to add, like ‘Bunched’ or ‘Per kg’">
           <TagInput value={f.tags} onChange={(v) => set("tags", v)} />
         </Field>
+
+        {FEATURES.allergens && (
+          <AllergenPicker required={false} value={f.allergens} onChange={(v) => set("allergens", v)} intro="Needed for anything made or prepacked: cheese, eggs, honey, baking. Fresh fruit and veg usually have none." />
+        )}
 
         <Field label="Description">
           <textarea value={f.description} onChange={(e) => set("description", e.target.value)} rows={3} placeholder="How it's grown, how it's sold, anything a buyer should know." className={cn(input(false), "h-auto resize-none py-2")} />

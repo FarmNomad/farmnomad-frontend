@@ -16,6 +16,9 @@ import { cn } from "@/lib/cn";
 import { formatPence } from "@/lib/types/earnings";
 import { useJobMiles } from "@/lib/hooks/useJobMiles";
 import { LoadLine } from "./Trips";
+import { ProofDialog } from "./ProofDialog";
+import { FEATURES } from "@/lib/features";
+import { slotText } from "@/lib/slots";
 
 const err = (e: unknown) => (e as { data?: { message?: string } })?.data?.message ?? "That didn't work. Try again.";
 
@@ -40,6 +43,7 @@ export function useJobActions() {
   const gate = useProfileGate();
   const router = useRouter();
   const [confirming, setConfirming] = useState<Order | null>(null);
+  const [proving, setProving] = useState<Order | null>(null);
   const delivered = (o: Order) => toast.success("Delivered", { description: `${orderRef(o.id)} is complete. Nice one.` });
   async function advance(o: Order) {
     // Vehicle and insurance details come first: farms need to know what is collecting from them.
@@ -59,16 +63,36 @@ export function useJobActions() {
         await status({ id: o.id, status: "IN_TRANSIT" }).unwrap();
         toast.success("Collected", { description: `${o.customerName} has been told you're on the way.` });
       } else if (o.status === "IN_TRANSIT") {
-        if (o.deliveryCodeRequired) return setConfirming(o);
-        await status({ id: o.id, status: "DELIVERED" }).unwrap();
-        delivered(o);
+        // Photo first, then the buyer's code if there is one, then done.
+        if (FEATURES.proofOfDelivery && !o.deliveryPhotoUrl) return setProving(o);
+        await finish(o);
       }
     } catch (e) {
       toast.error(err(e));
     }
   }
+  async function finish(o: Order) {
+    if (o.deliveryCodeRequired) return setConfirming(o);
+    await status({ id: o.id, status: "DELIVERED" }).unwrap();
+    delivered(o);
+  }
   // Whoever calls advance() also renders this.
-  const codeDialog = confirming && (
+  const proofDialog = proving && (
+    <ProofDialog
+      order={proving}
+      onClose={() => setProving(null)}
+      onDone={async () => {
+        const o = proving;
+        setProving(null);
+        try {
+          await finish({ ...o, deliveryPhotoUrl: "saved" });
+        } catch (e) {
+          toast.error(err(e));
+        }
+      }}
+    />
+  );
+  const confirmDialog = confirming && (
     <DeliveryCodeDialog
       order={confirming}
       onClose={() => setConfirming(null)}
@@ -77,6 +101,12 @@ export function useJobActions() {
         setConfirming(null);
       }}
     />
+  );
+  const codeDialog = (
+    <>
+      {proofDialog}
+      {confirmDialog}
+    </>
   );
   return { advance, codeDialog, busy: a.isLoading || s.isLoading };
 }
@@ -173,6 +203,7 @@ export function JobRow({ o }: { o: Order }) {
             {orderRef(o.id)} · {relDay(o.updatedAt ?? o.createdAt)}, {time(o.updatedAt ?? o.createdAt)}
           </p>
           <JobTerms o={o} />
+          {slotText(o) && <p className="mt-0.5 text-ui-sm text-app-muted">Deliver {slotText(o)}</p>}
           <LoadLine orders={[o]} />
         </div>
       </div>

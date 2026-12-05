@@ -4,6 +4,7 @@ import {
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
 import { liveBaseQuery } from "./liveBaseQuery";
+import { FEATURES } from "@/lib/features";
 import { shrinkImage, shrinkImages } from "@/lib/images/shrink";
 import type {
   ApiMessage,
@@ -20,6 +21,9 @@ import type {
   Message,
   Notification,
   Order,
+  Subscription,
+  SubscriptionFrequency,
+  OrderIssueReason,
   OrderStatus,
   Organisation,
   Product,
@@ -61,6 +65,8 @@ function productBody({ coverImage, images, removeImageUrls, ...fields }: Partial
   if (coverImage) fd.append("coverImage", coverImage);
   images?.forEach((f) => fd.append("images", f));
   removeImageUrls?.forEach((url) => fd.append("removeImageUrls", url)); // one part per photo
+  // One part per allergen. A declared "none" is an empty marker the server reads as an empty list.
+  if (FEATURES.allergens && fields.allergens) (fields.allergens.length ? fields.allergens : [""]).forEach((a) => fd.append("allergens", a));
   return fd;
 }
 
@@ -266,7 +272,7 @@ const toMeal = ({ preparedById, preparedByName, ...m }: ApiMeal): Meal => ({
 });
 const toMeals = (rows: ApiMeal[] | null) => (rows ?? []).map(toMeal);
 /** Exactly what MealRequest takes. */
-const mealBody = ({ name, description, price, portionsAvailable, cuisine, imageUrls, available, dietary }: MealInput): MealInput => ({ name, description, price, portionsAvailable, cuisine, imageUrls, available, dietary });
+const mealBody = ({ name, description, price, portionsAvailable, cuisine, imageUrls, available, dietary, allergens }: MealInput): MealInput => ({ name, description, price, portionsAvailable, cuisine, imageUrls, available, dietary, ...(FEATURES.allergens ? { allergens } : {}) });
 
 /** The API's message has sentAt. */
 type ApiMessageRow = Omit<Message, "createdAt"> & { sentAt: string };
@@ -296,6 +302,7 @@ export const api = createApi({
     "Orgs",
     "Profile",
     "Earnings",
+    "Subscriptions",
   ],
   endpoints: (b) => ({
     me: b.query<User, void>({ query: () => "/users/me", providesTags: ["Me"] }),
@@ -446,9 +453,9 @@ export const api = createApi({
       invalidatesTags: ["Cart"],
     }),
 
-    createCheckoutSession: b.mutation<CheckoutSession, void>({
-      // No body: the server builds the session from the cart.
-      query: () => ({ url: "/checkout/create-session", method: "POST" }),
+    createCheckoutSession: b.mutation<CheckoutSession, { deliveryDate: string; deliveryWindow: string } | void>({
+      // The server builds the session from the cart. The body only carries the chosen delivery slot.
+      query: (slot) => ({ url: "/checkout/create-session", method: "POST", ...(slot ? { body: slot } : {}) }),
       transformResponse: toCheckoutSession,
     }),
     // null while the backend has no quote endpoint (404): checkout then says delivery isn't priced.
@@ -514,6 +521,34 @@ export const api = createApi({
     recordPacking: b.mutation<Order, { id: number; packageCount: number; weightKg?: number; chilled: boolean }>({
       query: ({ id, ...body }) => ({ url: `/orders/${id}/packing`, method: "PATCH", body }),
       invalidatesTags: ["Order", "Jobs"],
+    }),
+    // BUYER: something was wrong. The server opens a case for an admin, who can refund from it.
+    reportOrderIssue: b.mutation<Order, { id: number; reason: OrderIssueReason; details?: string; photoUrl?: string; resolution: "REFUND" | "REPLACEMENT" }>({
+      query: ({ id, ...body }) => ({ url: `/orders/${id}/issues`, method: "POST", body }),
+      invalidatesTags: ["Order", "MyOrders", "AdminOrders"],
+    }),
+    // DRIVER: the photo of where the order was left, saved before it's marked delivered.
+    recordProof: b.mutation<Order, { id: number; photoUrl: string; leftAt?: string; note?: string }>({
+      query: ({ id, ...body }) => ({ url: `/orders/${id}/proof`, method: "POST", body }),
+      invalidatesTags: ["Order", "Jobs"],
+    }),
+    // BUYER: regular deliveries. Creating one returns Stripe Checkout in subscription mode.
+    mySubscriptions: b.query<Subscription[], void>({
+      queryFn: (_a, _api, _e, fetch) => readAs(fetch, "/subscriptions/my", asList<Subscription>),
+      providesTags: ["Subscriptions"],
+    }),
+    createSubscription: b.mutation<CheckoutSession, { productId: number; quantity: number; frequency: SubscriptionFrequency; dayOfWeek: string; deliveryWindow: string }>({
+      query: (body) => ({ url: "/subscriptions", method: "POST", body }),
+      transformResponse: toCheckoutSession,
+      invalidatesTags: ["Subscriptions"],
+    }),
+    updateSubscription: b.mutation<Subscription, { id: number; status: Subscription["status"] }>({
+      query: ({ id, status }) => ({ url: `/subscriptions/${id}`, method: "PATCH", body: { status } }),
+      invalidatesTags: ["Subscriptions"],
+    }),
+    skipSubscription: b.mutation<Subscription, number>({
+      query: (id) => ({ url: `/subscriptions/${id}/skip`, method: "POST" }),
+      invalidatesTags: ["Subscriptions"],
     }),
     // ADMIN. Refunds the order through Stripe and cancels it if undelivered. Cancelling alone moves
     // no money. Repeating it never refunds twice.
@@ -752,6 +787,10 @@ export const api = createApi({
       queryFn: (_arg, _api, _extra, fetch) => readAs(fetch, "/admin/meals", (data) => asList<ApiMeal>(data)?.map(toMeal) ?? null),
       providesTags: ["Meal"],
     }),
+    // Self-service: the server keeps what HMRC needs, removes the rest, and revokes every session.
+    deleteMyAccount: b.mutation<null, { password: string }>({
+      query: (body) => ({ url: "/users/me", method: "DELETE", body }),
+    }),
     deleteUser: b.mutation<null, number>({
       query: (id) => ({ url: `/users/${id}`, method: "DELETE" }),
       invalidatesTags: ["Users"],
@@ -973,6 +1012,13 @@ export const {
   useUpdateOrderStatusMutation,
   useRefundOrderMutation,
   useRecordPackingMutation,
+  useDeleteMyAccountMutation,
+  useReportOrderIssueMutation,
+  useRecordProofMutation,
+  useMySubscriptionsQuery,
+  useCreateSubscriptionMutation,
+  useUpdateSubscriptionMutation,
+  useSkipSubscriptionMutation,
   useConfirmDeliveryMutation,
   useListDonationsQuery,
   useMyFarmerDonationsQuery,

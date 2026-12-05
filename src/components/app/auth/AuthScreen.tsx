@@ -1432,7 +1432,15 @@ function Register({
 
       <div className="mt-6 grid gap-2">
         <Checkbox checked={f.terms} onChange={(v) => set("terms", v)}>
-          I agree to FarmNomad&apos;s terms of service and privacy policy.
+          I agree to FarmNomad&apos;s{" "}
+          <a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-2" onClick={(e) => e.stopPropagation()}>
+            terms of service
+          </a>{" "}
+          and{" "}
+          <a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-2" onClick={(e) => e.stopPropagation()}>
+            privacy policy
+          </a>
+          .
         </Checkbox>
         {errors.terms && (
           <p className="text-ui-sm text-app-red">{errors.terms}</p>
