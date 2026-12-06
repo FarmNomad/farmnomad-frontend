@@ -10,6 +10,10 @@ import { SUPPORT_EMAIL } from "@/components/site/LegalPage";
 import { Field, input } from "@/components/app/ProductSheet";
 import { Button } from "@/components/app/ui";
 
+/** Red outline: clearly destructive, but quieter than the solid red used for the final step. */
+const DANGER_OUTLINE =
+  "inline-flex h-8 items-center rounded-[7px] px-3 font-medium text-app-red shadow-[0_0_0_1px_color-mix(in_srgb,var(--a-red)_45%,transparent)] transition-colors hover:bg-app-red-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-red";
+
 /**
  * UK GDPR right to erasure, self-service. The server keeps what the law needs (order and payment
  * records for HMRC) and removes or anonymises the rest. Until it can, this says how to ask.
@@ -41,14 +45,14 @@ export function DeleteAccount() {
           <p className="text-app-faint">Removes your profile, addresses and listings. Order and payment records are kept for six years, as HMRC requires, then deleted.</p>
         </div>
         {!FEATURES.accountDeletion ? (
-          <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Please delete my FarmNomad account")}`} className="inline-flex h-8 items-center rounded-[7px] bg-app-panel px-3 font-medium shadow-[0_0_0_1px_var(--a-line-strong)] hover:bg-app-hover">
+          <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Please delete my FarmNomad account")}`} className={DANGER_OUTLINE}>
             Ask us to delete it
           </a>
         ) : (
           !open && (
-            <Button variant="danger" onClick={() => setOpen(true)}>
+            <button type="button" onClick={() => setOpen(true)} className={DANGER_OUTLINE}>
               Delete account
-            </Button>
+            </button>
           )
         )}
       </div>

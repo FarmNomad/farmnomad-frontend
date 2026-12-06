@@ -24,7 +24,9 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const collapsed = c && !mobile;
   const { data: me } = useMeQuery();
   const counts = useCounts(role);
-  const items = NAV[role];
+  // Profile lives in the account chip at the bottom, the usual place for it, so it isn't listed twice.
+  const items = NAV[role].filter((n) => n.href !== "/profile");
+  const onProfile = path === "/profile" || path.startsWith("/profile/");
 
   return (
     <aside
@@ -132,7 +134,13 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
           </IconButton>
         )}
         <div className="mx-1 my-1 h-px bg-app-line" />
-        <Link href="/profile" className={cn("mt-1 flex items-center gap-2.5 rounded-[7px] px-2 py-1.5 transition-colors hover:bg-app-hover", collapsed && "justify-center px-0")}>
+        <Link
+          href="/profile"
+          aria-current={onProfile ? "page" : undefined}
+          aria-label={collapsed ? "Profile and settings" : undefined}
+          title="Profile and settings"
+          className={cn("mt-1 flex items-center gap-2.5 rounded-[7px] px-2 py-1.5 transition-colors hover:bg-app-hover", onProfile && "bg-app-hover", collapsed && "justify-center px-0")}
+        >
           <Avatar name={me?.fullName ?? "FarmNomad"} src={me?.profilePictureUrl} />
           {!collapsed && (
             <div className="min-w-0 leading-tight">
